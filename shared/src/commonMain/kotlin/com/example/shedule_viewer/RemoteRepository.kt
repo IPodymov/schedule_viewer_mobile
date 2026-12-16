@@ -20,7 +20,7 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         val raw = try {
             fetch()
         } catch (error: Problem) {
-            if (error.status == 401) clear()
+            if (error.status == 401 && key != "news") clear()
             if (error.status in 400..499) throw error
             val stored = cache.get(key) ?: throw error
             return Snapshot(decode(stored.payload).first, stored.saved, "offline", error.status)
@@ -49,10 +49,17 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         ::decodeWeek
     )
 
-    override suspend fun news() = cached("news", { api.request("news") }) { raw ->
-        json.decodeFromString<NewsDto>(raw).items.map {
-            Article(it.title, it.date, it.image, it.text, it.url)
-        } to "fresh"
+    private fun decodeNews(raw: String) = json.decodeFromString<NewsDto>(raw).items.map {
+        Article(it.title, it.date, it.image, it.text, it.url)
+    }
+
+    override fun cachedNews(): Snapshot<List<Article>>? {
+        val entry = cache.get("news") ?: return null
+        return runCatching { Snapshot(decodeNews(entry.payload), entry.saved, "local") }.getOrNull()
+    }
+
+    override suspend fun news() = cached("news", { api.request("news") }) {
+        decodeNews(it) to "fresh"
     }
 
     override suspend fun groups() = cached("groups", { api.request("groups") }) { raw ->

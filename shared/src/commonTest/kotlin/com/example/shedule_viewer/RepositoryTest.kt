@@ -64,13 +64,24 @@ class RepositoryTest {
         assertTrue(store.entries.isEmpty())
     }
 
+    @Test fun backgroundNewsCannotChangeSession() = runTest {
+        store.token = "private"
+        val repo = RemoteRepository(ScheduleApi(MockEngine { request ->
+            assertNull(request.headers[HttpHeaders.Cookie])
+            respond("", HttpStatusCode.Unauthorized)
+        }, store), store)
+        assertEquals(401, assertFailsWith<Problem> { repo.news() }.status)
+        assertEquals("private", store.token)
+    }
+
     @Test fun publicNewsSurviveLogoutAndOutage() = runTest {
         var status = HttpStatusCode.OK
         val repo = RemoteRepository(ScheduleApi(MockEngine {
             respond("""{"items":[]}""", status)
         }, store), store)
-        repo.news()
+        val snapshot = repo.news()
         repo.logout()
+        assertEquals(snapshot.copy(freshness = "local"), repo.cachedNews())
         status = HttpStatusCode.ServiceUnavailable
         assertEquals(503, repo.news().failure)
         status = HttpStatusCode.Forbidden

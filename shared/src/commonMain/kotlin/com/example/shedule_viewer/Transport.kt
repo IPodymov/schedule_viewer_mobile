@@ -31,10 +31,11 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
     internal suspend fun request(
         path: String, body: JsonObject? = null, date: String? = null, group: String? = null
     ): String {
-        val token = session.token
+        val publicFeed = path == "news"
+        val token = if (publicFeed) null else session.token
         val response = try {
             client.request("https://mpu-schedule-viewer.onrender.com/api/$path") {
-                if (path == "schedule" || path == "profile" && body == null ||
+                if (publicFeed || path == "schedule" || path == "profile" && body == null ||
                     path == "auth/login" || path == "auth/register"
                 ) {
                     timeout {
@@ -61,8 +62,9 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
         } catch (_: Exception) {
             throw Problem(0)
         }
-        if (response.status.value == 401) forget()
+        if (!publicFeed && response.status.value == 401) forget()
         if (!response.status.isSuccess()) throw Problem(response.status.value)
+        if (publicFeed) return response.bodyAsText()
         val cookie = response.headers.getAll(HttpHeaders.SetCookie)
             ?.firstOrNull { it.startsWith("schedule_session=") }
         if (cookie != null) {

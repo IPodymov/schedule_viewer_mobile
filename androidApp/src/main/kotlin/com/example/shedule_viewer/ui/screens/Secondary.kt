@@ -67,10 +67,11 @@ private fun Story(item: Article, full: Boolean) {
 fun Feed(state: UiState, refresh: () -> Unit, open: (Article) -> Unit,
     scroll: LazyListState = rememberLazyListState()
 ) {
-    PullToRefreshBox(isRefreshing = state.busy && state.news != null, onRefresh = refresh) {
+    state.newsError?.let { ErrorPanel(it, NEWS, refresh) }
+    PullToRefreshBox(isRefreshing = state.newsLoading && state.news != null, onRefresh = refresh) {
         LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(gutter),
             verticalArrangement = Arrangement.spacedBy(inset)) {
-            if (state.busy && state.news == null) item { Loading() }
+            if (state.newsLoading && state.news == null) item { Loading() }
             state.news?.let { news ->
                 item { Stamp(news, refresh) }
                 if (news.data.isEmpty()) item { Caption(stringResource(R.string.no_news)) }

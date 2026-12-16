@@ -65,6 +65,7 @@
     <string name="retry">Повторить</string>
     <string name="loading">Загрузка… Первый ответ сервера может занять до полутора минут.</string>
     <string name="fresh">Актуальные данные</string>
+    <string name="local_copy">Сохранено на устройстве</string>
     <string name="cached">Из кеша сервера</string>
     <string name="partial">Часть данных недоступна</string>
     <string name="stale">Данные могут быть устаревшими</string>

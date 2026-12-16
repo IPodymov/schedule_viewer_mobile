@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlinx.datetime.*
 import kotlin.test.*
+import kotlin.time.Clock
 
 private class Fake : Repository, Reminders {
     override var signedIn = true
@@ -35,7 +36,15 @@ private class Fake : Repository, Reminders {
         return Snapshot(Profile("", "", "", "", "", teacher), 1, "fresh")
     }
     override suspend fun groups() = emptyList<String>()
-    override suspend fun news() = Snapshot(emptyList<Article>(), 1, "fresh")
+    var newsCalls = 0
+    var newsDelay = 0L
+    var savedNews: Snapshot<List<Article>>? = null
+    override fun cachedNews() = savedNews
+    override suspend fun news(): Snapshot<List<Article>> {
+        newsCalls++
+        delay(newsDelay)
+        return Snapshot(emptyList(), Clock.System.now().toEpochMilliseconds(), "fresh")
+    }
     override suspend fun week(date: LocalDate, group: String?): Snapshot<List<Lesson>> {
         calls++
         delay(weekDelay)
@@ -61,6 +70,58 @@ class PlannerTest {
             }
         } finally {
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun showsCachedNewsWhileOneBackgroundRequestRuns() = runTest {
+        val fake = Fake().apply {
+            savedNews = Snapshot(listOf(Article("Вчера", "", null, "", "")), 1, "cached")
+            newsDelay = 3_000
+        }
+        withPlanner(fake) { model ->
+            assertFalse(model.state.value.busy)
+            assertTrue(model.state.value.newsLoading)
+            assertEquals(fake.savedNews, model.state.value.news)
+            model.loadNews()
+            model.refresh(Screen.NEWS)
+            model.leaveTab()
+            advanceTimeBy(3_000)
+            runCurrent()
+            assertEquals(1, fake.newsCalls)
+            assertFalse(model.state.value.newsLoading)
+            assertEquals("fresh", model.state.value.news?.freshness)
+            assertTrue(model.state.value.news!!.data.isEmpty())
+        }
+    }
+
+    @Test fun recentNewsSkipNetworkUnlessManuallyRefreshed() = runTest {
+        val fake = Fake().apply {
+            savedNews = Snapshot(emptyList(), Clock.System.now().toEpochMilliseconds(), "cached")
+        }
+        withPlanner(fake) { model ->
+            model.loadNews()
+            runCurrent()
+            assertEquals(0, fake.newsCalls)
+            model.refresh(Screen.NEWS)
+            runCurrent()
+            assertEquals(1, fake.newsCalls)
+        }
+    }
+
+    @Test fun newsTimeoutDoesNotInterruptScheduleAndCanBeRetried() = runTest {
+        val fake = Fake().apply { newsDelay = 20_000 }
+        withPlanner(fake) { model ->
+            advanceTimeBy(10_000)
+            runCurrent()
+            assertFalse(model.state.value.newsLoading)
+            assertEquals(0, model.state.value.newsError)
+            assertNull(model.state.value.error)
+            assertNotNull(model.state.value.week)
+            fake.newsDelay = 0
+            model.refresh(Screen.NEWS)
+            runCurrent()
+            assertNull(model.state.value.newsError)
+            assertNotNull(model.state.value.news)
         }
     }
 

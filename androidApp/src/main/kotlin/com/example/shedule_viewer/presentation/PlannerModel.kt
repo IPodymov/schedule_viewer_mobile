@@ -6,6 +6,7 @@ import com.example.shedule_viewer.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
+import kotlin.time.Clock
 
 interface Reminders {
     suspend fun enabled(): Boolean
@@ -44,6 +45,8 @@ data class UiState(
     val filter: String? = null,
     val week: Snapshot<List<Lesson>>? = null,
     val news: Snapshot<List<Article>>? = null,
+    val newsLoading: Boolean = false,
+    val newsError: Int? = null,
     val groups: List<String>? = null,
     val lesson: Lesson? = null,
     val article: Article? = null,
@@ -62,6 +65,7 @@ class PlannerModel(
     val state = mutable.asStateFlow()
     private val current get() = state.value
     private var task: Job? = null
+    private var newsTask: Job? = null
     private val load = LoadWeek(repo)
 
     init {
@@ -132,6 +136,7 @@ class PlannerModel(
         }
         if (!week.isCompleted) previewWeek(initial.day, null)
         publishWeek(initial, week.await().getOrThrow())
+        viewModelScope.launch { if (current.user != null) loadNews() }
     }
 
     fun submit(
@@ -211,19 +216,46 @@ class PlannerModel(
         if (reload) refresh(Screen.SCHEDULE)
     }
 
-    fun refresh(page: Screen) = runTask(timed = page == Screen.SCHEDULE) {
-        when (page) {
-            Screen.NEWS -> {
-                val result = repo.news()
-                mutable.update { it.copy(news = result) }
-            }
+    private fun Snapshot<List<Article>>.isRecent() =
+        failure == null && Clock.System.now().toEpochMilliseconds() - saved in 0L until 5 * 60_000L
 
-            Screen.GROUPS -> {
+    fun loadNews(force: Boolean = false) {
+        if (newsTask?.isActive == true || (!force && current.news?.isRecent() == true)) return
+        newsTask = viewModelScope.launch {
+            mutable.update { it.copy(newsLoading = true, newsError = null) }
+            try {
+                if (current.news == null) {
+                    val cached = withContext(io) { repo.cachedNews() }
+                    if (cached != null) {
+                        mutable.update { it.copy(news = cached) }
+                        if (!force && cached.isRecent()) return@launch
+                    }
+                }
+                val result = withTimeoutOrNull(10_000) {
+                    withContext(io) { repo.news() }
+                } ?: throw Problem(0)
+                mutable.update { it.copy(news = result) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val status = (e as? Problem)?.status ?: -1
+                mutable.update { state ->
+                    if (state.news == null) state.copy(newsError = status)
+                    else state.copy(news = state.news.copy(freshness = "offline", failure = status))
+                }
+            } finally {
+                mutable.update { it.copy(newsLoading = false) }
+            }
+        }
+    }
+
+    fun refresh(page: Screen) {
+        if (page == Screen.NEWS) return loadNews(force = true)
+        runTask(timed = page == Screen.SCHEDULE) {
+            if (page == Screen.GROUPS) {
                 val result = repo.groups()
                 mutable.update { it.copy(groups = result) }
-            }
-
-            else -> fetchWeek()
+            } else fetchWeek()
         }
     }
 

@@ -39,6 +39,7 @@ interface Repository {
     suspend fun groups(): List<String>
     fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? = null
     suspend fun week(date: LocalDate, group: String?): Snapshot<List<Lesson>>
+    fun cachedNews(): Snapshot<List<Article>>? = null
     suspend fun news(): Snapshot<List<Article>>
 }
 

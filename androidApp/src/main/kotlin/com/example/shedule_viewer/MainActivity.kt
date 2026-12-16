@@ -132,7 +132,7 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                 val page = destination.toRoute<Route>().screen
                 LaunchedEffect(page) {
                     when {
-                        page == NEWS && state.news == null -> model.refresh(NEWS)
+                        page == NEWS -> model.loadNews()
                         page == GROUPS && state.groups == null -> model.refresh(GROUPS)
                         page == SCHEDULE && state.week == null && !state.busy && state.error == null ->
                             model.refresh(SCHEDULE)
@@ -143,10 +143,12 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                 BackHandler(enabled = page !in tabs && page != LOGIN) {
                     if (!state.busy || page == GROUPS) back()
                 }
-                Column(Modifier
-                    .wrapContentWidth()
-                    .widthIn(max = 720.dp)
-                    .fillMaxSize()) {
+                Column(
+                    Modifier
+                        .wrapContentWidth()
+                        .widthIn(max = 720.dp)
+                        .fillMaxSize()
+                ) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -203,7 +205,15 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                             newsScroll
                         )
 
-                        else -> Secondary(page, state, model, ::go, ::back, profileScroll, checkUpdates)
+                        else -> Secondary(
+                            page,
+                            state,
+                            model,
+                            ::go,
+                            ::back,
+                            profileScroll,
+                            checkUpdates
+                        )
                     }
                 }
             }

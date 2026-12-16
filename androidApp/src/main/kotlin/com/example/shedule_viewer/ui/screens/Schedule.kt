@@ -31,13 +31,18 @@ import kotlinx.datetime.LocalDate
 fun Caption(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted)
 
 @Composable
-fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium,
+fun Heading(text: String) = Text(
+    text, style = MaterialTheme.typography.titleMedium,
     modifier = Modifier.semantics { heading() })
 
 @Composable
 fun Loading() {
-    Column(Modifier.fillMaxWidth().padding(gutter), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(gutter), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+    ) {
         CircularProgressIndicator()
         Caption(stringResource(R.string.loading))
     }
@@ -55,10 +60,13 @@ fun ErrorPanel(code: Int, page: Screen, retry: () -> Unit) {
         503 -> R.string.unavailable
         else -> R.string.failure
     }
-    Column(Modifier.padding(horizontal = gutter).semantics { liveRegion = LiveRegionMode.Polite }) {
+    Column(Modifier
+        .padding(horizontal = gutter)
+        .semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         if (page in listOf(Screen.SCHEDULE, Screen.NEWS, Screen.GROUPS) ||
-            page == Screen.LOGIN && code in listOf(0, 503, -1)) {
+            page == Screen.LOGIN && code in listOf(0, 503, -1)
+        ) {
             TextButton(onClick = retry) { Text(stringResource(R.string.retry)) }
         }
     }
@@ -68,14 +76,17 @@ fun ErrorPanel(code: Int, page: Screen, retry: () -> Unit) {
 fun Stamp(snapshot: Snapshot<*>, retry: () -> Unit) {
     val label = when (snapshot.freshness) {
         "fresh" -> R.string.fresh
+        "local" -> R.string.local_copy
         "cached" -> R.string.cached
         "partial" -> R.string.partial
         "offline" -> R.string.offline
         else -> R.string.stale
     }
-    val date = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.forLanguageTag("ru-RU")).apply {
-        timeZone = java.util.TimeZone.getTimeZone("Europe/Moscow")
-    }
+    val date =
+        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.forLanguageTag("ru-RU"))
+            .apply {
+                timeZone = java.util.TimeZone.getTimeZone("Europe/Moscow")
+            }
     Column {
         Caption(stringResource(label))
         Caption(stringResource(R.string.saved, date.format(java.util.Date(snapshot.saved))))
@@ -103,17 +114,31 @@ private fun CalendarBar(day: LocalDate, today: LocalDate, select: (LocalDate) ->
             days.forEachIndexed { index, name ->
                 val date = day.monday().shift(index)
                 val selected = day == date
-                val background by animateColorAsState(when {
-                    selected -> Green
-                    date == today -> Mint
-                    else -> Color.White
-                })
-                Column(Modifier.width(width).clip(control).background(background)
-                    .selectable(selected) { select(date) }.padding(vertical = gap),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(name, color = if (selected) Color.White else Muted, style = MaterialTheme.typography.bodySmall)
-                    Text(date.day.toString(), color = if (selected) Color.White else Ink,
-                        style = MaterialTheme.typography.titleMedium)
+                val background by animateColorAsState(
+                    when {
+                        selected -> Green
+                        date == today -> Mint
+                        else -> Color.White
+                    }
+                )
+                Column(
+                    Modifier
+                        .width(width)
+                        .clip(control)
+                        .background(background)
+                        .selectable(selected) { select(date) }
+                        .padding(vertical = gap),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        name,
+                        color = if (selected) Color.White else Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        date.day.toString(), color = if (selected) Color.White else Ink,
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
         }
@@ -124,23 +149,35 @@ private fun CalendarBar(day: LocalDate, today: LocalDate, select: (LocalDate) ->
 fun LessonTile(lesson: Lesson, active: Boolean, click: (() -> Unit)? = null) {
     val color by animateColorAsState(if (active) Pine else Mist)
     val detail = if (active) Color.White else Muted
-    Surface(color = color, shape = tile, contentColor = if (active) Color.White else Ink,
-        modifier = Modifier.fillMaxWidth().then(if (click == null) Modifier else Modifier.clickable(onClick = click))) {
+    Surface(
+        color = color, shape = tile, contentColor = if (active) Color.White else Ink,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (click == null) Modifier else Modifier.clickable(onClick = click))
+    ) {
         Column(Modifier.padding(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${lesson.start} – ${lesson.end}", color = if (active) Color.White else Green,
-                    style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "${lesson.start} – ${lesson.end}", color = if (active) Color.White else Green,
+                    style = MaterialTheme.typography.labelLarge
+                )
                 if (active) {
                     Spacer(Modifier.weight(1f))
-                    Text(stringResource(R.string.now), Modifier.background(Mint, control)
-                        .padding(horizontal = gap, vertical = 4.dp), color = Pine,
-                        style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(R.string.now), Modifier
+                            .background(Mint, control)
+                            .padding(horizontal = gap, vertical = 4.dp), color = Pine,
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
             Heading(lesson.subject)
-            if (lesson.teachers.isNotEmpty()) Text(lesson.teachers.joinToString(", "),
-                style = MaterialTheme.typography.bodyMedium, color = detail)
-            Text(listOfNotNull(
+            if (lesson.teachers.isNotEmpty()) Text(
+                lesson.teachers.joinToString(", "),
+                style = MaterialTheme.typography.bodyMedium, color = detail
+            )
+            Text(
+                listOfNotNull(
                 lesson.room.takeIf { it.isNotBlank() }?.let { stringResource(R.string.room, it) },
                 lesson.group, lesson.subgroup?.let { stringResource(R.string.subgroup, it) }
             ).joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = detail)
@@ -158,12 +195,17 @@ fun Schedule(
     val classes = state.plan.classes
     val user = state.user
     PullToRefreshBox(isRefreshing = state.busy && state.week != null, onRefresh = refresh) {
-        LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(gap)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = scroll,
+            contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val group = state.filter ?: user?.group?.takeUnless { user.teacher }
-                    val name = group?.let { stringResource(R.string.group_name, it) } ?: stringResource(R.string.all)
+                    val name = group?.let { stringResource(R.string.group_name, it) }
+                        ?: stringResource(R.string.all)
                     if (user?.teacher == true) {
                         FilledTonalButton(onClick = groups) {
                             Text(name)
