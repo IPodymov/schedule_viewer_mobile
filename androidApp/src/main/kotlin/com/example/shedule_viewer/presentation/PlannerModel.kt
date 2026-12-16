@@ -74,14 +74,21 @@ class PlannerModel(
         restore()
     }
 
-    private fun runTask(work: suspend () -> Unit) {
+    private fun runTask(timed: Boolean = false, work: suspend () -> Unit) {
         val previous = task
         previous?.cancel()
         mutable.update { it.copy(busy = true, error = null) }
         task = viewModelScope.launch(io) {
-            previous?.join()
             try {
-                work()
+                if (timed) {
+                    withTimeoutOrNull(10_000) {
+                        previous?.join()
+                        work()
+                    } ?: throw Problem(0)
+                } else {
+                    previous?.join()
+                    work()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -100,18 +107,31 @@ class PlannerModel(
         reminders.apply(false, emptyList(), current.day.monday())
     }
 
-    fun restore() = runTask {
+    fun restore() = runTask(timed = true) {
         if (repo.signedIn) account() else reset()
     }
 
-    private suspend fun account() {
+    private suspend fun account() = coroutineScope {
+        val initial = current
+        // Both roles request their own schedule without a group on sign-in.
+        val week = async {
+            try {
+                Result.success(load.personal(initial.day))
+            } catch (error: Problem) {
+                // Invalidate the session immediately, even if the profile is still loading.
+                if (error.status == 401) throw error
+                Result.failure(error)
+            }
+        }
+        val alerts = async { reminders.enabled() }
         val profile = repo.profile()
-        val alerts = reminders.enabled()
+        val enabled = alerts.await()
         mutable.update {
-            it.copy(user = profile.data, restoring = false, alerts = alerts,
+            it.copy(user = profile.data, restoring = false, alerts = enabled,
                 profileOffline = profile.failure != null)
         }
-        fetchWeek()
+        if (!week.isCompleted) previewWeek(initial.day, null)
+        publishWeek(initial, week.await().getOrThrow())
     }
 
     fun submit(
@@ -121,7 +141,7 @@ class PlannerModel(
         replacement: String,
         done: () -> Unit
     ) {
-        runTask {
+        runTask(timed = page == Screen.LOGIN || page == Screen.REGISTER) {
             when (page) {
                 Screen.REGISTER -> repo.register(fields, password)
                 Screen.LOGIN -> repo.login(fields.email, password)
@@ -165,7 +185,18 @@ class PlannerModel(
 
     private suspend fun fetchWeek() {
         val initial = current
-        val result = load(initial.user ?: return, initial.day, initial.filter)
+        val user = initial.user ?: return
+        if (initial.week == null) previewWeek(initial.day, initial.filter.takeIf { user.teacher })
+        publishWeek(initial, load(user, initial.day, initial.filter))
+    }
+
+    private suspend fun previewWeek(day: LocalDate, group: String?) {
+        val cached = load.cached(day, group) ?: return
+        currentCoroutineContext().ensureActive()
+        mutable.update { it.copy(week = cached) }
+    }
+
+    private suspend fun publishWeek(initial: UiState, result: Snapshot<List<Lesson>>) {
         currentCoroutineContext().ensureActive()
         mutable.update { it.copy(week = result) }
         if (current.alerts && initial.filter == null) {
@@ -180,7 +211,7 @@ class PlannerModel(
         if (reload) refresh(Screen.SCHEDULE)
     }
 
-    fun refresh(page: Screen) = runTask {
+    fun refresh(page: Screen) = runTask(timed = page == Screen.SCHEDULE) {
         when (page) {
             Screen.NEWS -> {
                 val result = repo.news()

@@ -51,6 +51,9 @@ class RepositoryTest {
         }
         val repo = RemoteRepository(ScheduleApi(engine, store), store)
         val data = repo.week(monday, null)
+        assertEquals(data.saved, repo.cachedWeek(monday.shift(4), null)?.saved)
+        assertNull(repo.cachedWeek(monday.shift(7), null))
+        assertNull(repo.cachedWeek(monday, "A"))
         online = false
         val offline = repo.week(monday.shift(4), null)
         assertEquals(data.saved, offline.saved)

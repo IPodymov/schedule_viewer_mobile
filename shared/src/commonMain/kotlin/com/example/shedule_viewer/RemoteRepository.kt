@@ -31,13 +31,23 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         return Snapshot(value, stamp, freshness)
     }
 
-    override suspend fun week(date: LocalDate, group: String?) = cached(
-        "week/${date.monday()}/${group.orEmpty()}",
-        { api.request("schedule", date = date.toString(), group = group) }
-    ) { raw ->
+    private fun weekKey(date: LocalDate, group: String?) = "week/${date.monday()}/${group.orEmpty()}"
+
+    private fun decodeWeek(raw: String): Pair<List<Lesson>, String> {
         val dto = json.decodeFromString<WeekDto>(raw)
-        dto.days.flatMap { it.lessons }.map { it.domain() } to dto.freshness
+        return dto.days.flatMap { it.lessons }.map { it.domain() } to dto.freshness
     }
+
+    override fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? {
+        val entry = cache.get(weekKey(date, group)) ?: return null
+        return runCatching { Snapshot(decodeWeek(entry.payload).first, entry.saved, "cached") }.getOrNull()
+    }
+
+    override suspend fun week(date: LocalDate, group: String?) = cached(
+        weekKey(date, group),
+        { api.request("schedule", date = date.toString(), group = group) },
+        ::decodeWeek
+    )
 
     override suspend fun news() = cached("news", { api.request("news") }) { raw ->
         json.decodeFromString<NewsDto>(raw).items.map {

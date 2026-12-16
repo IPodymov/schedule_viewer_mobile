@@ -116,7 +116,7 @@ private fun Messages() {
 
 @Composable
 fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) -> Unit, back: () -> Unit,
-    profileScroll: ScrollState
+    profileScroll: ScrollState, checkUpdates: () -> Unit
 ) {
     if (page == GROUPS) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(gutter)) {
@@ -181,7 +181,8 @@ fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) ->
             ABOUT -> {
                 Heading(stringResource(R.string.app_name))
                 Caption(stringResource(R.string.college))
-                Caption(stringResource(R.string.version))
+                Caption(stringResource(R.string.version, com.example.shedule_viewer.BuildConfig.VERSION_NAME))
+                OutlinedButton(onClick = checkUpdates) { Text(stringResource(R.string.update_check)) }
             }
             else -> Unit
         }

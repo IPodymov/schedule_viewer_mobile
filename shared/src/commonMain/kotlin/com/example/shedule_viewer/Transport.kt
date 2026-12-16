@@ -34,6 +34,15 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
         val token = session.token
         val response = try {
             client.request("https://mpu-schedule-viewer.onrender.com/api/$path") {
+                if (path == "schedule" || path == "profile" && body == null ||
+                    path == "auth/login" || path == "auth/register"
+                ) {
+                    timeout {
+                        requestTimeoutMillis = 9_000
+                        socketTimeoutMillis = 9_000
+                        connectTimeoutMillis = 5_000
+                    }
+                }
                 method = when {
                     path.startsWith("auth/") -> HttpMethod.Post
                     body != null -> HttpMethod.Patch

@@ -37,15 +37,21 @@ interface Repository {
     suspend fun logout()
     fun clear()
     suspend fun groups(): List<String>
+    fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? = null
     suspend fun week(date: LocalDate, group: String?): Snapshot<List<Lesson>>
     suspend fun news(): Snapshot<List<Article>>
 }
 
 class LoadWeek(private val repository: Repository) {
-    suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?): Snapshot<List<Lesson>> {
-        val week = repository.week(day, filter.takeIf { user.teacher })
-        return week.copy(data = week.data.sortedWith(compareBy(Lesson::date, Lesson::start, Lesson::end)))
-    }
+    private fun Snapshot<List<Lesson>>.sorted() =
+        copy(data = data.sortedWith(compareBy(Lesson::date, Lesson::start, Lesson::end)))
+
+    fun cached(day: LocalDate, group: String?) = repository.cachedWeek(day, group)?.sorted()
+
+    suspend fun personal(day: LocalDate) = repository.week(day, null).sorted()
+
+    suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?) =
+        repository.week(day, filter.takeIf { user.teacher }).sorted()
 }
 
 class DayPlan(lessons: List<Lesson>, date: LocalDate) {

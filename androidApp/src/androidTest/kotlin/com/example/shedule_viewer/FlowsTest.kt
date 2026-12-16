@@ -17,16 +17,26 @@ class FlowsTest {
 
     @Test fun loginSubmitsFields() {
         var submitted = ""
+        var password = ""
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(), {}) { fields, _, _ -> submitted = fields.email }
+                AccountForm(Screen.LOGIN, UiState(), {}) { fields, value, _ ->
+                    submitted = fields.email
+                    password = value
+                }
             }
         }
         val inputs = compose.onAllNodes(hasSetTextAction())
         inputs[0].performTextInput("test@example.org")
         inputs[1].performTextInput("test")
+        compose.onNodeWithContentDescription("Показать пароль").performClick()
+        compose.onNodeWithContentDescription("Скрыть пароль").performClick()
+        compose.onNodeWithContentDescription("Показать пароль").assertExists()
         compose.onNodeWithText("Войти").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals("test@example.org", submitted) }
+        compose.runOnIdle {
+            assertEquals("test@example.org", submitted)
+            assertEquals("test", password)
+        }
     }
 
     @Test fun incompleteRegistrationDoesNotSubmit() {

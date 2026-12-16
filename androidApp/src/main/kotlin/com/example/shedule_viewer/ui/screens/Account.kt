@@ -4,6 +4,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -34,8 +38,18 @@ private fun Field(label: Int, value: String, invalid: Boolean, change: (String) 
 
 @Composable
 private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean) {
+    var visible by remember(state) { mutableStateOf(false) }
     OutlinedSecureTextField(
         state = state,
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    if (visible) Icons.Filled.VisibilityOff else Icons.Filled.RemoveRedEye,
+                    stringResource(if (visible) R.string.hide_password else R.string.show_password)
+                )
+            }
+        },
         isError = invalid,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },
@@ -53,7 +67,9 @@ fun AccountForm(
         mutableStateOf(profile?.let { Fields(it.email, it.first, it.last, it.middle) }
             ?: Fields(""))
     }
-    val password = remember(page) { TextFieldState() }
+    val password = remember(page) {
+        TextFieldState()
+    }
     val replacement = remember(page) { TextFieldState() }
     var attempted by remember(page) { mutableStateOf(false) }
     val action = when (page) {
@@ -61,7 +77,8 @@ fun AccountForm(
         EDIT -> AccountAction.EDIT
         else -> AccountAction.LOGIN
     }
-    val errors = if (attempted) fields.invalidFields(action, password.text, replacement.text) else emptySet()
+    val errors =
+        if (attempted) fields.invalidFields(action, password.text, replacement.text) else emptySet()
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -73,16 +90,32 @@ fun AccountForm(
             Spacer(Modifier.height(gutter))
         }
         if (page != LOGIN) {
-            Field(R.string.last, fields.last, InvalidField.LAST in errors) { fields = fields.copy(last = it) }
-            Field(R.string.first, fields.first, InvalidField.FIRST in errors) { fields = fields.copy(first = it) }
-            Field(R.string.middle, fields.middle, InvalidField.MIDDLE in errors) { fields = fields.copy(middle = it) }
+            Field(R.string.last, fields.last, InvalidField.LAST in errors) {
+                fields = fields.copy(last = it)
+            }
+            Field(R.string.first, fields.first, InvalidField.FIRST in errors) {
+                fields = fields.copy(first = it)
+            }
+            Field(R.string.middle, fields.middle, InvalidField.MIDDLE in errors) {
+                fields = fields.copy(middle = it)
+            }
         }
         if (page == REGISTER) Field(R.string.group, fields.group, InvalidField.GROUP in errors) {
             fields = fields.copy(group = it)
         }
-        Field(R.string.email, fields.email, InvalidField.EMAIL in errors) { fields = fields.copy(email = it) }
-        PasswordField(if (page == EDIT) R.string.current_password else R.string.password, password, InvalidField.PASSWORD in errors)
-        if (page == EDIT) PasswordField(R.string.new_password, replacement, InvalidField.NEW_PASSWORD in errors)
+        Field(R.string.email, fields.email, InvalidField.EMAIL in errors) {
+            fields = fields.copy(email = it)
+        }
+        PasswordField(
+            if (page == EDIT) R.string.current_password else R.string.password,
+            password,
+            InvalidField.PASSWORD in errors,
+        )
+        if (page == EDIT) PasswordField(
+            R.string.new_password,
+            replacement,
+            InvalidField.NEW_PASSWORD in errors,
+        )
         if (page != LOGIN) Caption(stringResource(R.string.password_hint))
         if (errors.isNotEmpty()) {
             Text(stringResource(R.string.invalid), color = MaterialTheme.colorScheme.error)
