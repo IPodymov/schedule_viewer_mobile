@@ -1,7 +1,8 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.shedule_viewer.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
@@ -15,6 +16,22 @@ interface Reminders {
 enum class Screen {
     LOGIN, REGISTER, SCHEDULE, GROUPS, LESSON, BELLS, NEWS,
     ARTICLE, MESSAGES, PROFILE, EDIT, SETTINGS, ABOUT
+}
+
+val Screen.label get() = when (this) {
+    Screen.LOGIN -> R.string.login
+    Screen.REGISTER -> R.string.register
+    Screen.SCHEDULE -> R.string.schedule
+    Screen.GROUPS -> R.string.groups
+    Screen.LESSON -> R.string.lesson
+    Screen.BELLS -> R.string.bells
+    Screen.NEWS -> R.string.news
+    Screen.ARTICLE -> R.string.article
+    Screen.MESSAGES -> R.string.messages
+    Screen.PROFILE -> R.string.profile
+    Screen.EDIT -> R.string.edit
+    Screen.SETTINGS -> R.string.settings
+    Screen.ABOUT -> R.string.about
 }
 
 data class UiState(

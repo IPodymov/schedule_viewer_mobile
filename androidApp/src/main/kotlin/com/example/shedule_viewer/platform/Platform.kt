@@ -1,10 +1,13 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.platform
 
 import android.app.Application
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.example.shedule_viewer.*
+import com.example.shedule_viewer.alarm.AlarmSettings
+import com.example.shedule_viewer.presentation.Reminders
 import io.ktor.client.engine.okhttp.OkHttp
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin

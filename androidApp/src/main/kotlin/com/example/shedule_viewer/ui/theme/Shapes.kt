@@ -1,4 +1,4 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp

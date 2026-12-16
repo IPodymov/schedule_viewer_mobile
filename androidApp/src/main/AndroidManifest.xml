@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:name=".PlannerApp"
+        android:name="com.example.shedule_viewer.platform.PlannerApp"
         android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:icon="@drawable/ic_planner"
@@ -12,7 +12,7 @@
         android:roundIcon="@drawable/ic_planner"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <receiver android:name=".LessonReminder" android:exported="false" />
+        <receiver android:name="com.example.shedule_viewer.alarm.LessonReminder" android:exported="false" />
         <activity
             android:windowSoftInputMode="adjustResize"
             android:exported="true"

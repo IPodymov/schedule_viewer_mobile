@@ -1,10 +1,11 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.theme
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.sp
+import com.example.shedule_viewer.R
 
 private val inter = FontFamily(
     Font(R.font.inter_regular), Font(R.font.inter_semibold, FontWeight.SemiBold)

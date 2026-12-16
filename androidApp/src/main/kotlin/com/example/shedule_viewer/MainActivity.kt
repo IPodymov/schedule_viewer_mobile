@@ -6,13 +6,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -21,9 +21,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.*
 import androidx.navigation.toRoute
+import com.example.shedule_viewer.presentation.PlannerModel
+import com.example.shedule_viewer.presentation.Reminders
+import com.example.shedule_viewer.presentation.Screen
+import com.example.shedule_viewer.presentation.Screen.*
+import com.example.shedule_viewer.presentation.UiState
+import com.example.shedule_viewer.presentation.label
+import com.example.shedule_viewer.ui.screens.*
+import com.example.shedule_viewer.ui.theme.*
 import kotlinx.serialization.Serializable
 import org.koin.android.ext.android.get
-import com.example.shedule_viewer.Screen.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,22 +55,6 @@ private val tabs = linkedMapOf(
     SCHEDULE to Icons.Outlined.CalendarToday, NEWS to Icons.Outlined.Newspaper,
     MESSAGES to Icons.Outlined.ChatBubbleOutline, PROFILE to Icons.Outlined.Person
 )
-
-val Screen.label get() = when (this) {
-    LOGIN -> R.string.login
-    REGISTER -> R.string.register
-    SCHEDULE -> R.string.schedule
-    GROUPS -> R.string.groups
-    LESSON -> R.string.lesson
-    BELLS -> R.string.bells
-    NEWS -> R.string.news
-    ARTICLE -> R.string.article
-    MESSAGES -> R.string.messages
-    PROFILE -> R.string.profile
-    EDIT -> R.string.edit
-    SETTINGS -> R.string.settings
-    ABOUT -> R.string.about
-}
 
 @Composable
 private fun Root(state: UiState, model: PlannerModel) {

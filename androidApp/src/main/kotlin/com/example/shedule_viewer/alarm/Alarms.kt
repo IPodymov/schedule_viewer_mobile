@@ -1,16 +1,22 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.alarm
 
 import android.app.*
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import android.content.*
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.shedule_viewer.R
+import com.example.shedule_viewer.MainActivity
+import com.example.shedule_viewer.Lesson
+import com.example.shedule_viewer.monday
+import com.example.shedule_viewer.campusZone
+import com.example.shedule_viewer.presentation.Reminders
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 private val Context.settings by preferencesDataStore("reminders")
 private val active = booleanPreferencesKey("active")

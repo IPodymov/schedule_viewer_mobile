@@ -1,4 +1,4 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
@@ -17,6 +17,14 @@ import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.shedule_viewer.Lesson
+import com.example.shedule_viewer.R
+import com.example.shedule_viewer.Snapshot
+import com.example.shedule_viewer.monday
+import com.example.shedule_viewer.presentation.Screen
+import com.example.shedule_viewer.presentation.UiState
+import com.example.shedule_viewer.shift
+import com.example.shedule_viewer.ui.theme.*
 import kotlinx.datetime.LocalDate
 
 @Composable

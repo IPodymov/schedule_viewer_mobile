@@ -1,6 +1,8 @@
 package com.example.shedule_viewer
 
 import androidx.lifecycle.viewModelScope
+import com.example.shedule_viewer.presentation.PlannerModel
+import com.example.shedule_viewer.presentation.Reminders
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlinx.datetime.*

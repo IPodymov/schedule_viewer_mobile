@@ -1,4 +1,4 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.screens
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -11,7 +11,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.shedule_viewer.Screen.*
+import com.example.shedule_viewer.AccountAction
+import com.example.shedule_viewer.Fields
+import com.example.shedule_viewer.InvalidField
+import com.example.shedule_viewer.R
+import com.example.shedule_viewer.invalidFields
+import com.example.shedule_viewer.presentation.Screen
+import com.example.shedule_viewer.presentation.Screen.*
+import com.example.shedule_viewer.presentation.UiState
+import com.example.shedule_viewer.ui.theme.*
 
 @Composable
 private fun Field(label: Int, value: String, invalid: Boolean, change: (String) -> Unit) {

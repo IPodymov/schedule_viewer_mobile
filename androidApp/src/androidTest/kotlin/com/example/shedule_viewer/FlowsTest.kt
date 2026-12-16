@@ -2,6 +2,11 @@ package com.example.shedule_viewer
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.example.shedule_viewer.presentation.Screen
+import com.example.shedule_viewer.presentation.UiState
+import com.example.shedule_viewer.ui.screens.AccountForm
+import com.example.shedule_viewer.ui.screens.Schedule
+import com.example.shedule_viewer.ui.theme.PlannerTheme
 import kotlinx.datetime.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule

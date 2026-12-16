@@ -1,4 +1,4 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.screens
 
 import android.Manifest
 import android.app.NotificationManager
@@ -24,7 +24,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.example.shedule_viewer.Screen.*
+import com.example.shedule_viewer.Article
+import com.example.shedule_viewer.R
+import com.example.shedule_viewer.Snapshot
+import com.example.shedule_viewer.presentation.PlannerModel
+import com.example.shedule_viewer.presentation.Screen
+import com.example.shedule_viewer.presentation.Screen.*
+import com.example.shedule_viewer.presentation.UiState
+import com.example.shedule_viewer.presentation.label
+import com.example.shedule_viewer.ui.theme.*
 
 @Composable
 fun LinkButton(url: String, label: Int) {

@@ -1,4 +1,4 @@
-package com.example.shedule_viewer
+package com.example.shedule_viewer.ui.theme
 
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
