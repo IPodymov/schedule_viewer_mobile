@@ -1,0 +1,54 @@
+package com.example.shedule_viewer
+
+import kotlinx.datetime.*
+import kotlin.time.Clock
+
+val campusZone = TimeZone.of("Europe/Moscow")
+fun now() = Clock.System.now().toLocalDateTime(campusZone)
+fun LocalDate.monday() = minus(dayOfWeek.ordinal, DateTimeUnit.DAY)
+fun LocalDate.shift(days: Int) = plus(days, DateTimeUnit.DAY)
+
+data class Profile(
+    val email: String, val first: String, val last: String, val middle: String,
+    val group: String, val teacher: Boolean
+)
+data class Fields(
+    val email: String, val first: String = "", val last: String = "",
+    val middle: String = "", val group: String = ""
+)
+data class Lesson(
+    val date: LocalDate, val start: LocalTime, val end: LocalTime,
+    val subject: String, val teachers: List<String>, val room: String,
+    val group: String, val subgroup: Int?, val source: String
+) {
+    fun current(at: LocalDateTime) = date == at.date && at.time >= start && at.time < end
+    val begins get() = LocalDateTime(date, start).toInstant(campusZone).toEpochMilliseconds()
+}
+data class Article(val title: String, val date: String, val image: String?, val text: String, val url: String)
+data class Snapshot<T>(val data: T, val saved: Long, val freshness: String, val failure: Int? = null)
+class Problem(val status: Int) : Exception()
+
+interface Repository {
+    val signedIn: Boolean
+    suspend fun login(email: String, password: String)
+    suspend fun register(fields: Fields, password: String)
+    suspend fun profile(): Snapshot<Profile>
+    suspend fun update(fields: Fields, password: String, replacement: String?)
+    suspend fun logout()
+    fun clear()
+    suspend fun groups(): List<String>
+    suspend fun week(date: LocalDate, group: String?): Snapshot<List<Lesson>>
+    suspend fun news(): Snapshot<List<Article>>
+}
+
+class LoadWeek(private val repository: Repository) {
+    suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?): Snapshot<List<Lesson>> {
+        val week = repository.week(day, filter.takeIf { user.teacher })
+        return week.copy(data = week.data.sortedWith(compareBy(Lesson::date, Lesson::start, Lesson::end)))
+    }
+}
+
+class DayPlan(lessons: List<Lesson>, date: LocalDate) {
+    val classes = lessons.filter { it.date == date }
+    val bells = classes.map { it.start to it.end }.distinct()
+}

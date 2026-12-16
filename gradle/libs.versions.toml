@@ -1,0 +1,57 @@
+[versions]
+agp = "9.3.1"
+android-compileSdk = "37"
+android-compileSdkMinor = "1"
+android-minSdk = "24"
+android-targetSdk = "37"
+androidx-activity = "1.13.0"
+androidx-lifecycle = "2.11.1"
+androidx-testRunner = "1.7.0"
+composeMultiplatform = "1.13.0"
+kotlin = "2.5.0"
+material3 = "1.13.0"
+
+[libraries]
+desugar = "com.android.tools:desugar_jdk_libs:2.1.5"
+ktorclientcore = "io.ktor:ktor-client-core:3.4.1"
+ktorclientokhttp = "io.ktor:ktor-client-okhttp:3.4.1"
+ktorclientmock = "io.ktor:ktor-client-mock:3.4.1"
+kotlinxcoroutinescore = "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0"
+kotlinxcoroutinestest = "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"
+kotlinxserializationjson = "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0"
+kotlinxdatetime = "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0"
+androiddriver = "app.cash.sqldelight:android-driver:2.2.1"
+runtime = "app.cash.sqldelight:runtime:2.2.1"
+koinandroid = "io.insert-koin:koin-android:4.1.1"
+navigationcompose = "androidx.navigation:navigation-compose:2.9.7"
+datastorepreferences = "androidx.datastore:datastore-preferences:1.2.1"
+coilcompose = "io.coil-kt.coil3:coil-compose:3.3.0"
+coilnetworkokhttp = "io.coil-kt.coil3:coil-network-okhttp:3.3.0"
+materialiconsextended = "androidx.compose.material:material-icons-extended:1.7.8"
+uitestjunit4 = "androidx.compose.ui:ui-test-junit4:1.13.0"
+uitestmanifest = "androidx.compose.ui:ui-test-manifest:1.13.0"
+junit = "androidx.test.ext:junit:1.3.0"
+material3 = "androidx.compose.material3:material3:1.5.0"
+
+androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
+androidx-lifecycle-runtimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
+androidx-testRunner = { module = "androidx.test:runner", version.ref = "androidx-testRunner" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+compose-uiTooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "composeMultiplatform" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+
+[plugins]
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+sql = { id = "app.cash.sqldelight", version = "2.2.1" }

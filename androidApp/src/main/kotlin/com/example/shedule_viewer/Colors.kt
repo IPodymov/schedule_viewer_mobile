@@ -1,0 +1,19 @@
+package com.example.shedule_viewer
+
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+val Pine = Color(0xFF10573F)
+val Green = Color(0xFF11754F)
+val Mint = Color(0xFFDCF5E7)
+val Mist = Color(0xFFF3F6F4)
+val Ink = Color(0xFF142821)
+val Muted = Color(0xFF60736C)
+val Line = Color(0xFFE4EBE7)
+
+val palette = lightColorScheme(
+    primary = Green, onPrimary = Color.White, primaryContainer = Mint, onPrimaryContainer = Pine,
+    background = Color.White, surface = Color.White, onBackground = Ink, onSurface = Ink,
+    surfaceVariant = Mist, onSurfaceVariant = Muted, outlineVariant = Line,
+    secondaryContainer = Mint, onSecondaryContainer = Pine, outline = Muted
+)

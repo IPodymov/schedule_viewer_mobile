@@ -1,0 +1,14 @@
+CREATE TABLE snapshot (
+  id TEXT NOT NULL PRIMARY KEY,
+  payload TEXT NOT NULL,
+  saved INTEGER NOT NULL
+);
+
+read:
+SELECT * FROM snapshot WHERE id = ?;
+
+put:
+INSERT OR REPLACE INTO snapshot VALUES (?, ?, ?);
+
+clearPrivate:
+DELETE FROM snapshot WHERE id != 'news';

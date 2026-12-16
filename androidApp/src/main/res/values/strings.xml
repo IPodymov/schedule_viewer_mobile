@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">Расписание занятий</string>
+    <string name="schedule">Расписание</string>
+    <string name="news">Новости</string>
+    <string name="messages">Сообщения</string>
+    <string name="profile">Профиль</string>
+    <string name="login">Войти</string>
+    <string name="register">Регистрация</string>
+    <string name="groups">Выбор группы</string>
+    <string name="lesson">Занятие</string>
+    <string name="bells">Расписание звонков</string>
+    <string name="article">Новость</string>
+    <string name="edit">Редактировать профиль</string>
+    <string name="settings">Уведомления</string>
+    <string name="about">О приложении</string>
+    <string name="college">Ивантеевский филиал Московского Политеха</string>
+    <string name="version">Версия 1.0 · Время московское</string>
+    <string name="logout">Выйти из аккаунта</string>
+    <string name="alarm_text">Начало в %1$s · Аудитория %2$s</string>
+    <string name="alerts">Напоминать о занятиях</string>
+    <string name="timing">Примерно за 10 минут до начала. Android может задержать уведомление. Откройте нужную неделю личного расписания, чтобы обновить напоминания. После перезагрузки устройства откройте её снова.</string>
+    <string name="permission">Разрешите уведомления в настройках Android</string>
+    <string name="email">Электронная почта</string>
+    <string name="password">Пароль</string>
+    <string name="new_password">Новый пароль (необязательно)</string>
+    <string name="current_password">Текущий пароль</string>
+    <string name="password_hint">Новый пароль должен содержать от 12 до 128 символов</string>
+    <string name="first">Имя</string>
+    <string name="last">Фамилия</string>
+    <string name="middle">Отчество (если есть)</string>
+    <string name="group">Группа</string>
+    <string name="group_name">Группа %s</string>
+    <string name="all">Все группы</string>
+    <string name="student">Студент</string>
+    <string name="teacher">Преподаватель</string>
+    <string name="save">Сохранить</string>
+    <string name="create">Создать аккаунт</string>
+    <string name="back">Назад</string>
+    <string name="today">Сегодня</string>
+    <string name="previous">Предыдущая неделя</string>
+    <string name="next">Следующая неделя</string>
+    <string name="now">Сейчас</string>
+    <string name="room">Ауд. %s</string>
+    <string name="subgroup">%d-я подгруппа</string>
+    <string name="source">Открыть исходное расписание</string>
+    <string name="original">Читать на сайте колледжа</string>
+    <string name="no_browser">Не удалось открыть ссылку</string>
+    <string name="coming">Раздел в разработке</string>
+    <string name="empty">В этот день занятий нет</string>
+    <string name="no_news">Новостей пока нет</string>
+    <string name="no_groups">Доступных групп пока нет</string>
+    <string name="retry">Повторить</string>
+    <string name="loading">Загрузка… Первый ответ сервера может занять до полутора минут.</string>
+    <string name="fresh">Актуальные данные</string>
+    <string name="cached">Из кеша сервера</string>
+    <string name="partial">Часть данных недоступна</string>
+    <string name="stale">Данные могут быть устаревшими</string>
+    <string name="offline">Офлайн · Сохранённые данные</string>
+    <string name="saved">Загружено %s</string>
+    <string name="network">Нет соединения с сервером</string>
+    <string name="bad">Проверьте параметры запроса</string>
+    <string name="unauthorized">Проверьте почту и пароль или войдите снова</string>
+    <string name="forbidden">Доступ к этой группе ограничен</string>
+    <string name="wrong">Неверный текущий пароль</string>
+    <string name="duplicate">Этот адрес уже используется</string>
+    <string name="invalid">Проверьте заполнение полей и формат данных</string>
+    <string name="unavailable">Сервис временно недоступен. Повторите попытку позже.</string>
+    <string name="failure">Не удалось загрузить данные</string>
+    <plurals name="count">
+        <item quantity="one">%d занятие</item>
+        <item quantity="few">%d занятия</item>
+        <item quantity="many">%d занятий</item>
+        <item quantity="other">%d занятия</item>
+    </plurals>
+    <string-array name="weekdays">
+        <item>Пн</item><item>Вт</item><item>Ср</item><item>Чт</item><item>Пт</item><item>Сб</item><item>Вс</item>
+    </string-array>
+    <string-array name="months">
+        <item>Январь</item><item>Февраль</item><item>Март</item><item>Апрель</item><item>Май</item><item>Июнь</item>
+        <item>Июль</item><item>Август</item><item>Сентябрь</item><item>Октябрь</item><item>Ноябрь</item><item>Декабрь</item>
+    </string-array>
+</resources>

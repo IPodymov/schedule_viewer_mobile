@@ -1,0 +1,95 @@
+package com.example.shedule_viewer
+
+import io.ktor.client.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+interface Session {
+    var token: String?
+}
+
+internal val json = Json { ignoreUnknownKeys = true }
+
+class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
+    private val client = HttpClient(engine) {
+        followRedirects = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = 100_000
+            socketTimeoutMillis = 95_000
+            connectTimeoutMillis = 20_000
+        }
+    }
+    val signedIn get() = session.token != null
+    fun forget() { session.token = null }
+
+    internal suspend fun request(
+        path: String, body: JsonObject? = null, date: String? = null, group: String? = null
+    ): String {
+        val token = session.token
+        val response = try {
+            client.request("https://mpu-schedule-viewer.onrender.com/api/$path") {
+                method = when {
+                    path.startsWith("auth/") -> HttpMethod.Post
+                    body != null -> HttpMethod.Patch
+                    else -> HttpMethod.Get
+                }
+                if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+                if (token != null) header(HttpHeaders.Cookie, "schedule_session=$token")
+                parameter("date", date)
+                parameter("group", group)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            throw Problem(0)
+        }
+        if (response.status.value == 401) forget()
+        if (!response.status.isSuccess()) throw Problem(response.status.value)
+        val cookie = response.headers.getAll(HttpHeaders.SetCookie)
+            ?.firstOrNull { it.startsWith("schedule_session=") }
+        if (cookie != null) {
+            session.token = cookie.substringBefore(';').substringAfter('=').trim('"').ifBlank { null }
+        }
+        if ((path == "auth/login" || path == "auth/register") && !signedIn) throw Problem(401)
+        return response.bodyAsText()
+    }
+}
+
+@Serializable
+internal data class ProfileDto(
+    val email: String, @SerialName("first_name") val first: String,
+    @SerialName("last_name") val last: String, @SerialName("middle_name") val middle: String,
+    @SerialName("group_number") val group: String, val role: String
+) {
+    fun domain() = Profile(email, first, last, middle, group, role == "teacher")
+}
+
+@Serializable internal data class GroupsDto(val groups: List<GroupDto>)
+@Serializable internal data class GroupDto(val group: String)
+@Serializable internal data class WeekDto(val freshness: String, val days: List<DayDto>)
+@Serializable internal data class DayDto(val lessons: List<LessonDto>)
+@Serializable internal data class LessonDto(
+    val date: String, val start: String, val end: String, val subject: String,
+    val teachers: List<String>, val room: String, val group: String, val subgroup: Int?,
+    @SerialName("source_url") val source: String
+) {
+    fun domain() = Lesson(
+        kotlinx.datetime.LocalDate.parse(date), time(start), time(end),
+        subject, teachers, room, group, subgroup, source
+    )
+    private fun time(value: String) = kotlinx.datetime.LocalTime.parse(value.padStart(5, '0'))
+}
+@Serializable internal data class NewsDto(val items: List<ArticleDto>)
+@Serializable internal data class ArticleDto(
+    val title: String, @SerialName("published_on") val date: String,
+    @SerialName("image_url") val image: String?, val text: String, val url: String
+)
