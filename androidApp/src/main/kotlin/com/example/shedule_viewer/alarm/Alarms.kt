@@ -37,14 +37,20 @@ class AlarmSettings(private val context: Context) : Reminders {
         }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    override suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: kotlinx.datetime.LocalDate) {
+    override suspend fun apply(
+        enabled: Boolean,
+        week: List<Lesson>,
+        monday: kotlinx.datetime.LocalDate
+    ) {
         mutex.withLock {
             val prefs = context.settings.data.first()
             val old = prefs[times].orEmpty().map { it.toLong() }
             val kept = mutableSetOf<String>()
             val now = System.currentTimeMillis()
             old.forEach { time ->
-                if (!enabled || time <= now || Instant.fromEpochMilliseconds(time).toLocalDateTime(campusZone).date.monday() == monday) {
+                if (!enabled || time <= now || Instant.fromEpochMilliseconds(time)
+                        .toLocalDateTime(campusZone).date.monday() == monday
+                ) {
                     manager.cancel(alarm(time))
                 } else kept.add(time.toString())
             }
@@ -53,7 +59,9 @@ class AlarmSettings(private val context: Context) : Reminders {
                     val time = lesson.begins
                     if (time <= now) continue
                     manager.setAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP, maxOf(now + 1000, time - 600000), alarm(time, lesson)
+                        AlarmManager.RTC_WAKEUP,
+                        maxOf(now + 1000, time - 600000),
+                        alarm(time, lesson)
                     )
                     kept.add(time.toString())
                 }
@@ -73,17 +81,27 @@ class LessonReminder : BroadcastReceiver() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!manager.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(
-                "lessons", context.getString(R.string.schedule), NotificationManager.IMPORTANCE_DEFAULT
-            ))
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "lessons",
+                    context.getString(R.string.schedule),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
         }
-        val open = PendingIntent.getActivity(context, 0,
-            Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, "lessons")
             .setSmallIcon(R.drawable.ic_calendar)
             .setContentTitle(intent.getStringExtra("subject"))
-            .setContentText(context.getString(R.string.alarm_text,
-                intent.getStringExtra("start"), intent.getStringExtra("room")))
+            .setContentText(
+                context.getString(
+                    R.string.alarm_text,
+                    intent.getStringExtra("start"), intent.getStringExtra("room")
+                )
+            )
             .setContentIntent(open).setAutoCancel(true).build()
         manager.notify(time.hashCode(), notification)
     }

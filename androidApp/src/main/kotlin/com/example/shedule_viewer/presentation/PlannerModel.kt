@@ -19,21 +19,22 @@ enum class Screen {
     ARTICLE, MESSAGES, PROFILE, EDIT, SETTINGS, ABOUT
 }
 
-val Screen.label get() = when (this) {
-    Screen.LOGIN -> R.string.login
-    Screen.REGISTER -> R.string.register
-    Screen.SCHEDULE -> R.string.schedule
-    Screen.GROUPS -> R.string.groups
-    Screen.LESSON -> R.string.lesson
-    Screen.BELLS -> R.string.bells
-    Screen.NEWS -> R.string.news
-    Screen.ARTICLE -> R.string.article
-    Screen.MESSAGES -> R.string.messages
-    Screen.PROFILE -> R.string.profile
-    Screen.EDIT -> R.string.edit
-    Screen.SETTINGS -> R.string.settings
-    Screen.ABOUT -> R.string.about
-}
+val Screen.label
+    get() = when (this) {
+        Screen.LOGIN -> R.string.login
+        Screen.REGISTER -> R.string.register
+        Screen.SCHEDULE -> R.string.schedule
+        Screen.GROUPS -> R.string.groups
+        Screen.LESSON -> R.string.lesson
+        Screen.BELLS -> R.string.bells
+        Screen.NEWS -> R.string.news
+        Screen.ARTICLE -> R.string.article
+        Screen.MESSAGES -> R.string.messages
+        Screen.PROFILE -> R.string.profile
+        Screen.EDIT -> R.string.edit
+        Screen.SETTINGS -> R.string.settings
+        Screen.ABOUT -> R.string.about
+    }
 
 data class UiState(
     val user: Profile? = null,
@@ -131,8 +132,10 @@ class PlannerModel(
         val profile = repo.profile()
         val enabled = alerts.await()
         mutable.update {
-            it.copy(user = profile.data, restoring = false, alerts = enabled,
-                profileOffline = profile.failure != null)
+            it.copy(
+                user = profile.data, restoring = false, alerts = enabled,
+                profileOffline = profile.failure != null
+            )
         }
         if (!week.isCompleted) previewWeek(initial.day, null)
         publishWeek(initial, week.await().getOrThrow())
@@ -160,7 +163,8 @@ class PlannerModel(
                     mutable.update { state ->
                         state.copy(
                             user = updatedProfile ?: state.user?.copy(
-                                email = fields.email.trim().lowercase().ifEmpty { state.user.email },
+                                email = fields.email.trim().lowercase()
+                                    .ifEmpty { state.user.email },
                                 first = fields.first.trim().ifEmpty { state.user.first },
                                 last = fields.last.trim().ifEmpty { state.user.last },
                                 middle = fields.middle.trim().ifEmpty { state.user.middle }

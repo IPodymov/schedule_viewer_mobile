@@ -28,8 +28,13 @@ import com.example.shedule_viewer.ui.theme.*
 @Composable
 private fun Field(label: Int, value: String, invalid: Boolean, change: (String) -> Unit) {
     OutlinedTextField(
-        value, change, Modifier.fillMaxWidth(), singleLine = true, isError = invalid,
-        label = { Text(stringResource(label)) }, shape = control,
+        value,
+        change,
+        Modifier.fillMaxWidth(),
+        singleLine = true,
+        isError = invalid,
+        label = { Text(stringResource(label)) },
+        shape = control,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (label == R.string.email) KeyboardType.Email else KeyboardType.Text
         )
@@ -59,8 +64,7 @@ private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean) {
 
 @Composable
 fun AccountForm(
-    page: Screen, state: UiState, go: (Screen) -> Unit,
-    submit: (Fields, String, String) -> Unit
+    page: Screen, state: UiState, go: (Screen) -> Unit, submit: (Fields, String, String) -> Unit
 ) {
     val profile = state.user
     var fields by remember(page) {
@@ -82,8 +86,7 @@ fun AccountForm(
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
-            .padding(gutter),
-        verticalArrangement = Arrangement.spacedBy(gap)
+            .padding(gutter), verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         if (page == LOGIN) {
             Caption(stringResource(R.string.college))
@@ -126,9 +129,7 @@ fun AccountForm(
                 if (fields.invalidFields(action, password.text, replacement.text).isEmpty()) {
                     submit(fields, password.text.toString(), replacement.text.toString())
                 }
-            },
-            enabled = !state.busy,
-            shape = control, modifier = Modifier
+            }, enabled = !state.busy, shape = control, modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
         ) {
@@ -143,8 +144,7 @@ fun AccountForm(
             )
         }
         if (page == LOGIN) TextButton(
-            onClick = { go(REGISTER) }, enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth()
+            onClick = { go(REGISTER) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.register)) }
         if (state.busy) Loading()
     }

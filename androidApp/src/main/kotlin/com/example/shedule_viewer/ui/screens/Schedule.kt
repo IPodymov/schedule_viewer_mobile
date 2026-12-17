@@ -60,9 +60,10 @@ fun ErrorPanel(code: Int, page: Screen, retry: () -> Unit) {
         503 -> R.string.unavailable
         else -> R.string.failure
     }
-    Column(Modifier
-        .padding(horizontal = gutter)
-        .semantics { liveRegion = LiveRegionMode.Polite }) {
+    Column(
+        Modifier
+            .padding(horizontal = gutter)
+            .semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         if (page in listOf(Screen.SCHEDULE, Screen.NEWS, Screen.GROUPS) ||
             page == Screen.LOGIN && code in listOf(0, 503, -1)
@@ -178,9 +179,12 @@ fun LessonTile(lesson: Lesson, active: Boolean, click: (() -> Unit)? = null) {
             )
             Text(
                 listOfNotNull(
-                lesson.room.takeIf { it.isNotBlank() }?.let { stringResource(R.string.room, it) },
-                lesson.group, lesson.subgroup?.let { stringResource(R.string.subgroup, it) }
-            ).joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = detail)
+                    lesson.room.takeIf { it.isNotBlank() }
+                        ?.let { stringResource(R.string.room, it) },
+                    lesson.group, lesson.subgroup?.let { stringResource(R.string.subgroup, it) }
+                ).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = detail)
         }
     }
 }

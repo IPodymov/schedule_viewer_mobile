@@ -51,33 +51,48 @@ private fun Story(item: Article, full: Boolean) {
     if (!item.image.isNullOrBlank()) {
         var failed by remember(item.image) { mutableStateOf(false) }
         if (!failed) AsyncImage(
-            item.image, null, Modifier.fillMaxWidth().aspectRatio(1.85f).clip(control),
+            item.image, null, Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.85f)
+                .clip(control),
             contentScale = ContentScale.Crop, onError = { failed = true }
         )
     }
     Caption(item.date)
     Heading(item.title)
-    Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = if (full) Int.MAX_VALUE else 3,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Text(
+        item.text,
+        style = MaterialTheme.typography.bodyLarge,
+        maxLines = if (full) Int.MAX_VALUE else 3,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    )
     if (full) LinkButton(item.url, R.string.original)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Feed(state: UiState, refresh: () -> Unit, open: (Article) -> Unit,
+fun Feed(
+    state: UiState, refresh: () -> Unit, open: (Article) -> Unit,
     scroll: LazyListState = rememberLazyListState()
 ) {
     state.newsError?.let { ErrorPanel(it, NEWS, refresh) }
     PullToRefreshBox(isRefreshing = state.newsLoading && state.news != null, onRefresh = refresh) {
-        LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(gutter),
-            verticalArrangement = Arrangement.spacedBy(inset)) {
+        LazyColumn(
+            Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(gutter),
+            verticalArrangement = Arrangement.spacedBy(inset)
+        ) {
             if (state.newsLoading && state.news == null) item { Loading() }
             state.news?.let { news ->
                 item { Stamp(news, refresh) }
                 if (news.data.isEmpty()) item { Caption(stringResource(R.string.no_news)) }
                 items(news.data) { story ->
-                    Column(Modifier.fillMaxWidth().clip(tile).background(Mist).clickable { open(story) }
-                        .padding(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(tile)
+                            .background(Mist)
+                            .clickable { open(story) }
+                            .padding(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Story(story, false)
                     }
                 }
@@ -89,11 +104,13 @@ fun Feed(state: UiState, refresh: () -> Unit, open: (Article) -> Unit,
 @Composable
 private fun Settings(state: UiState, toggle: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val allowed = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) toggle(true)
-        else Toast.makeText(context, R.string.permission, Toast.LENGTH_LONG).show()
-    }
+    val allowed =
+        context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            if (it) toggle(true)
+            else Toast.makeText(context, R.string.permission, Toast.LENGTH_LONG).show()
+        }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.alerts), Modifier.weight(1f))
         Switch(checked = state.alerts, enabled = !state.busy, onCheckedChange = {
@@ -108,15 +125,21 @@ private fun Settings(state: UiState, toggle: (Boolean) -> Unit) {
 
 @Composable
 private fun Messages() {
-    Column(Modifier.fillMaxWidth().padding(vertical = 80.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(inset)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 80.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(inset)
+    ) {
         Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(56.dp), tint = Green)
         Heading(stringResource(R.string.coming))
     }
 }
 
 @Composable
-fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) -> Unit, back: () -> Unit,
+fun Secondary(
+    page: Screen, state: UiState, model: PlannerModel, go: (Screen) -> Unit, back: () -> Unit,
     profileScroll: ScrollState, checkUpdates: () -> Unit
 ) {
     if (page == GROUPS) {
@@ -137,14 +160,20 @@ fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) ->
         return
     }
     val scroll = if (page == PROFILE) profileScroll else rememberScrollState()
-    Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(gutter),
-        verticalArrangement = Arrangement.spacedBy(inset)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(scroll)
+            .padding(gutter),
+        verticalArrangement = Arrangement.spacedBy(inset)
+    ) {
         when (page) {
             LESSON -> state.lesson?.let {
                 Caption(it.date.toString())
                 LessonTile(it, it.current(state.clock))
                 LinkButton(it.source, R.string.source)
             }
+
             BELLS -> {
                 Caption(state.day.toString())
                 if (state.busy) Loading()
@@ -154,16 +183,27 @@ fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) ->
                     HorizontalDivider(color = Line)
                 }
             }
+
             ARTICLE -> state.article?.let { Story(it, true) }
             MESSAGES -> Messages()
             PROFILE -> state.user?.let { user ->
-                Column(Modifier.fillMaxWidth().background(Mist, tile).padding(gutter),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Mist, tile)
+                        .padding(gutter),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Heading("${user.last} ${user.first} ${user.middle}")
                     Caption(user.email)
                     if (state.profileOffline) Caption(stringResource(R.string.offline))
                     Caption(stringResource(if (user.teacher) R.string.teacher else R.string.student))
-                    if (user.group.isNotBlank()) Text(stringResource(R.string.group_name, user.group), color = Green)
+                    if (user.group.isNotBlank()) Text(
+                        stringResource(
+                            R.string.group_name,
+                            user.group
+                        ), color = Green
+                    )
                 }
                 listOf(EDIT, SETTINGS, ABOUT).forEach { target ->
                     ListItem(
@@ -178,13 +218,20 @@ fun Secondary(page: Screen, state: UiState, model: PlannerModel, go: (Screen) ->
                     Text(stringResource(R.string.logout))
                 }
             }
+
             SETTINGS -> Settings(state, model::toggle)
             ABOUT -> {
                 Heading(stringResource(R.string.app_name))
                 Caption(stringResource(R.string.college))
-                Caption(stringResource(R.string.version, com.example.shedule_viewer.BuildConfig.VERSION_NAME))
+                Caption(
+                    stringResource(
+                        R.string.version,
+                        com.example.shedule_viewer.BuildConfig.VERSION_NAME
+                    )
+                )
                 OutlinedButton(onClick = checkUpdates) { Text(stringResource(R.string.update_check)) }
             }
+
             else -> Unit
         }
     }

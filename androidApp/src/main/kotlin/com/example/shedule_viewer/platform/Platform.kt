@@ -42,14 +42,16 @@ private class Vault(context: Context) : Session {
     private val key: SecretKey
         get() {
             val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            return store.getKey(alias, null) as? SecretKey ?: KeyGenerator
-                .getInstance("AES", "AndroidKeyStore").apply {
-                    init(
-                        KeyGenParameterSpec.Builder(
-                            alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-                        ).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build()
-                    )
-                }.generateKey()
+            return store.getKey(alias, null) as? SecretKey ?: KeyGenerator.getInstance(
+                "AES",
+                "AndroidKeyStore"
+            ).apply {
+                init(
+                    KeyGenParameterSpec.Builder(
+                        alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    ).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build()
+                )
+            }.generateKey()
         }
     override var token: String?
         get() {
@@ -66,8 +68,7 @@ private class Vault(context: Context) : Session {
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.ENCRYPT_MODE, key)
                 Base64.encodeToString(
-                    cipher.iv + cipher.doFinal(it.encodeToByteArray()),
-                    Base64.NO_WRAP
+                    cipher.iv + cipher.doFinal(it.encodeToByteArray()), Base64.NO_WRAP
                 )
             }
             check(prefs.edit().putString("session", encrypted).commit())

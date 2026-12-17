@@ -1,8 +1,6 @@
 package com.example.shedule_viewer
 
 import android.os.Bundle
-import androidx.lifecycle.ViewModelProvider
-import com.example.shedule_viewer.update.AppUpdates
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,6 +17,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.*
@@ -31,6 +30,7 @@ import com.example.shedule_viewer.presentation.UiState
 import com.example.shedule_viewer.presentation.label
 import com.example.shedule_viewer.ui.screens.*
 import com.example.shedule_viewer.ui.theme.*
+import com.example.shedule_viewer.update.AppUpdates
 import kotlinx.serialization.Serializable
 import org.koin.android.ext.android.get
 
@@ -53,10 +53,17 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val state by model.state.collectAsStateWithLifecycle()
+
             PlannerTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    if (state.restoring) Loading()
-                    else key(state.user != null) { Root(state, model) { updates.checkNow() } }
+                    if (state.restoring) {
+                        Loading()
+                    } else {
+                        key(state.user != null) {
+                            Root(state, model) { updates.checkNow() }
+                        }
+                    }
+
                     updates.Dialog()
                 }
             }
@@ -68,8 +75,10 @@ class MainActivity : ComponentActivity() {
 data class Route(val screen: Screen)
 
 private val tabs = linkedMapOf(
-    SCHEDULE to Icons.Outlined.CalendarToday, NEWS to Icons.Outlined.Newspaper,
-    MESSAGES to Icons.Outlined.ChatBubbleOutline, PROFILE to Icons.Outlined.Person
+    SCHEDULE to Icons.Outlined.CalendarToday,
+    NEWS to Icons.Outlined.Newspaper,
+    MESSAGES to Icons.Outlined.ChatBubbleOutline,
+    PROFILE to Icons.Outlined.Person
 )
 
 @Composable
@@ -78,9 +87,11 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
     val entry by nav.currentBackStackEntryAsState()
     val start = if (state.user == null) LOGIN else SCHEDULE
     val current = entry?.toRoute<Route>()?.screen ?: start
+
     val scheduleScroll = rememberLazyListState()
     val newsScroll = rememberLazyListState()
     val profileScroll = rememberScrollState()
+
     fun go(page: Screen) {
         if (nav.currentBackStackEntry?.toRoute<Route>()?.screen == page) return
         model.dismiss()
@@ -94,35 +105,41 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
         model.dismiss()
         nav.popBackStack()
     }
-    Scaffold(bottomBar = {
-        if (current in tabs) {
-            NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-                tabs.forEach { (page, icon) ->
-                    NavigationBarItem(
-                        selected = page == current,
-                        onClick = {
-                            if (page != current) {
-                                model.leaveTab(); go(page)
-                            }
-                        },
-                        icon = { Icon(icon, null) },
-                        label = {
-                            Text(
-                                stringResource(page.label),
-                                style = MaterialTheme.typography.labelSmall
+
+    Scaffold(
+        bottomBar = {
+            if (current in tabs) {
+                NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+                    tabs.forEach { (page, icon) ->
+                        NavigationBarItem(
+                            selected = page == current,
+                            onClick = {
+                                if (page != current) {
+                                    model.leaveTab()
+                                    go(page)
+                                }
+                            },
+                            icon = { Icon(icon, null) },
+                            label = {
+                                Text(
+                                    stringResource(page.label),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Green,
+                                selectedTextColor = Green,
+                                unselectedIconColor = Muted
                             )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Green,
-                            selectedTextColor = Green, unselectedIconColor = Muted
                         )
-                    )
+                    }
                 }
             }
         }
-    }) { padding ->
+    ) { padding ->
         NavHost(
-            nav, startDestination = Route(start),
+            nav,
+            startDestination = Route(start),
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
@@ -130,19 +147,24 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
         ) {
             composable<Route> { destination ->
                 val page = destination.toRoute<Route>().screen
+
                 LaunchedEffect(page) {
                     when {
                         page == NEWS -> model.loadNews()
                         page == GROUPS && state.groups == null -> model.refresh(GROUPS)
-                        page == SCHEDULE && state.week == null && !state.busy && state.error == null ->
-                            model.refresh(SCHEDULE)
 
-                        page == LESSON && state.lesson == null || page == ARTICLE && state.article == null -> back()
+                        page == SCHEDULE && state.week == null &&
+                                !state.busy && state.error == null -> model.refresh(SCHEDULE)
+
+                        page == LESSON && state.lesson == null ||
+                                page == ARTICLE && state.article == null -> back()
                     }
                 }
+
                 BackHandler(enabled = page !in tabs && page != LOGIN) {
                     if (!state.busy || page == GROUPS) back()
                 }
+
                 Column(
                     Modifier
                         .wrapContentWidth()
@@ -163,27 +185,37 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                                 )
                             }
                         }
+
                         Text(
                             stringResource(if (page == LOGIN) R.string.app_name else page.label),
                             Modifier.weight(1f),
-                            style = if (page in tabs) MaterialTheme.typography.headlineLarge
-                            else MaterialTheme.typography.headlineSmall
+                            style = if (page in tabs) {
+                                MaterialTheme.typography.headlineLarge
+                            } else {
+                                MaterialTheme.typography.headlineSmall
+                            }
                         )
-                        if (page == SCHEDULE) IconButton(
-                            enabled = state.week != null,
-                            onClick = { go(BELLS) }) {
-                            Icon(
-                                Icons.Outlined.AccessTime,
-                                stringResource(R.string.bells),
-                                tint = Green
-                            )
+
+                        if (page == SCHEDULE) {
+                            IconButton(
+                                enabled = state.week != null,
+                                onClick = { go(BELLS) }
+                            ) {
+                                Icon(
+                                    Icons.Outlined.AccessTime,
+                                    stringResource(R.string.bells),
+                                    tint = Green
+                                )
+                            }
                         }
                     }
+
                     state.error?.let { code ->
                         ErrorPanel(code, page) {
                             if (state.user == null) model.restore() else model.refresh(page)
                         }
                     }
+
                     when (page) {
                         LOGIN, REGISTER, EDIT -> AccountForm(
                             page,
@@ -194,14 +226,24 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                         }
 
                         SCHEDULE -> Schedule(
-                            state, { model.date(it) }, { model.refresh(page) },
-                            { go(GROUPS) }, { model.select(it); go(LESSON) }, scheduleScroll
+                            state,
+                            { model.date(it) },
+                            { model.refresh(page) },
+                            { go(GROUPS) },
+                            {
+                                model.select(it)
+                                go(LESSON)
+                            },
+                            scheduleScroll
                         )
 
                         NEWS -> Feed(
                             state,
                             { model.refresh(page) },
-                            { model.select(it); go(ARTICLE) },
+                            {
+                                model.select(it)
+                                go(ARTICLE)
+                            },
                             newsScroll
                         )
 
