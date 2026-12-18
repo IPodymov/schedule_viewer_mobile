@@ -64,6 +64,16 @@ class RepositoryTest {
         assertTrue(store.entries.isEmpty())
     }
 
+    @Test fun distinguishesEmptyDayFromMissingDateEvenInCache() = runTest {
+        val repo = RemoteRepository(ScheduleApi(MockEngine {
+            respond("""{"days":[{"date":"2026-12-14","lessons":[]}],"freshness":"fresh"}""")
+        }, store), store)
+        val result = repo.week(monday, null)
+        assertTrue(result.data.isEmpty())
+        assertEquals(setOf(monday), result.coveredDays)
+        assertEquals(result.coveredDays, repo.cachedWeek(monday, null)?.coveredDays)
+    }
+
     @Test fun backgroundNewsCannotChangeSession() = runTest {
         store.token = "private"
         val repo = RemoteRepository(ScheduleApi(MockEngine { request ->

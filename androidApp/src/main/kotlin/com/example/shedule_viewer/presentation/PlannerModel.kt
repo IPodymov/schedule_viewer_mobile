@@ -41,6 +41,8 @@ data class UiState(
     val restoring: Boolean = true,
     val busy: Boolean = false,
     val error: Int? = null,
+    val retrySession: Boolean = false,
+    val expired: Boolean = false,
     val clock: LocalDateTime = now(),
     val day: LocalDate = clock.date,
     val filter: String? = null,
@@ -79,17 +81,17 @@ class PlannerModel(
         restore()
     }
 
-    private fun runTask(timed: Boolean = false, work: suspend () -> Unit) {
+    private fun runTask(timed: Boolean = false, loadsWeek: Boolean = false, work: suspend () -> Unit) {
         val previous = task
         previous?.cancel()
-        mutable.update { it.copy(busy = true, error = null) }
+        mutable.update { it.copy(busy = true, error = null, retrySession = false, expired = false) }
         task = viewModelScope.launch(io) {
             try {
                 if (timed) {
                     withTimeoutOrNull(10_000) {
                         previous?.join()
                         work()
-                    } ?: throw Problem(0)
+                    } ?: throw Problem(408)
                 } else {
                     previous?.join()
                     work()
@@ -98,8 +100,15 @@ class PlannerModel(
                 throw e
             } catch (e: Exception) {
                 val status = (e as? Problem)?.status ?: -1
+                val expired = status == 401 && (current.restoring || current.user != null)
                 if (status == 401) reset()
-                mutable.update { it.copy(error = status, restoring = false) }
+                mutable.update {
+                    it.copy(
+                        error = status, restoring = false, expired = expired,
+                        week = if (loadsWeek && status in listOf(400, 403)) null else it.week,
+                        retrySession = it.user == null && repo.signedIn
+                    )
+                }
             } finally {
                 if (isActive) mutable.update { it.copy(busy = false) }
             }
@@ -112,8 +121,11 @@ class PlannerModel(
         reminders.apply(false, emptyList(), current.day.monday())
     }
 
-    fun restore() = runTask(timed = true) {
-        if (repo.signedIn) account() else reset()
+    fun restore() {
+        mutable.update { it.copy(restoring = true) }
+        runTask(timed = true, loadsWeek = true) {
+            if (repo.signedIn) account() else reset()
+        }
     }
 
     private suspend fun account() = coroutineScope {
@@ -149,7 +161,7 @@ class PlannerModel(
         replacement: String,
         done: () -> Unit
     ) {
-        runTask(timed = page == Screen.LOGIN || page == Screen.REGISTER) {
+        runTask(timed = page != Screen.EDIT, loadsWeek = page != Screen.EDIT) {
             when (page) {
                 Screen.REGISTER -> repo.register(fields, password)
                 Screen.LOGIN -> repo.login(fields.email, password)
@@ -255,8 +267,11 @@ class PlannerModel(
 
     fun refresh(page: Screen) {
         if (page == Screen.NEWS) return loadNews(force = true)
-        runTask(timed = page == Screen.SCHEDULE) {
-            if (page == Screen.GROUPS) {
+        runTask(timed = true, loadsWeek = page == Screen.SCHEDULE) {
+            if (page == Screen.PROFILE) {
+                val profile = repo.profile()
+                mutable.update { it.copy(user = profile.data, profileOffline = profile.failure != null) }
+            } else if (page == Screen.GROUPS) {
                 val result = repo.groups()
                 mutable.update { it.copy(groups = result) }
             } else fetchWeek()
@@ -278,5 +293,5 @@ class PlannerModel(
         mutable.update { it.copy(busy = false, error = null) }
     }
 
-    fun dismiss() = mutable.update { it.copy(error = null) }
+    fun dismiss() = mutable.update { it.copy(error = null, retrySession = false, expired = false) }
 }

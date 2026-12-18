@@ -125,6 +125,34 @@ class PlannerTest {
         }
     }
 
+    @Test fun profileTimeoutRetriesExistingSession() = runTest {
+        val fake = Fake().apply { profileDelay = 15_000 }
+        withPlanner(fake) { model ->
+            advanceTimeBy(10_001)
+            assertTrue(model.state.value.retrySession)
+            assertNull(model.state.value.user)
+            fake.profileDelay = 0
+            model.restore()
+            runCurrent()
+            assertFalse(model.state.value.retrySession)
+            assertNull(model.state.value.error)
+            assertNotNull(model.state.value.user)
+        }
+    }
+
+    @Test fun failedLoginDoesNotOfferSessionRestore() = runTest {
+        val fake = Fake().apply {
+            signedIn = false
+            loginDelay = 15_000
+        }
+        withPlanner(fake) { model ->
+            model.submit(Screen.LOGIN, Fields("test@example.org"), "test", "") {}
+            advanceTimeBy(10_001)
+            assertEquals(408, model.state.value.error)
+            assertFalse(model.state.value.retrySession)
+        }
+    }
+
     @Test fun loginLoadsProfileAndWeekInParallel() = runTest {
         val fake = Fake().apply {
             signedIn = false
@@ -156,7 +184,7 @@ class PlannerTest {
             runCurrent()
             assertFalse(model.state.value.busy)
             assertNotNull(model.state.value.user)
-            assertEquals(0, model.state.value.error)
+            assertEquals(408, model.state.value.error)
             advanceTimeBy(5_000)
             assertNull(model.state.value.week)
         }

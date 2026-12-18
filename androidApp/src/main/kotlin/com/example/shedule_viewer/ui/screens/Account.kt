@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,14 +28,29 @@ import com.example.shedule_viewer.presentation.UiState
 import com.example.shedule_viewer.ui.theme.*
 
 @Composable
-private fun Field(label: Int, value: String, invalid: Boolean, change: (String) -> Unit) {
+private fun Field(label: Int, value: String, invalid: Boolean, rejected: Boolean = false, change: (String) -> Unit) {
+    val hint = when {
+        value.isBlank() -> R.string.required_field
+        label == R.string.email -> R.string.invalid_email
+        label == R.string.group -> R.string.invalid_group
+        else -> R.string.invalid_name
+    }
+    Text(if (label == R.string.email) "Email" else stringResource(label),
+        color = Muted, style = MaterialTheme.typography.labelLarge)
     OutlinedTextField(
-        value,
-        change,
-        Modifier.fillMaxWidth(),
+        placeholder = if (label == R.string.email) { { Text("name@example.com") } } else null,
+        value = value,
+        onValueChange = change,
+        modifier = Modifier.fillMaxWidth(),
+        supportingText = if (invalid) {
+            { Text(stringResource(hint)) }
+        } else null,
         singleLine = true,
-        isError = invalid,
-        label = { Text(stringResource(label)) },
+        isError = invalid || rejected,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Mist, unfocusedContainerColor = Mist,
+            errorContainerColor = Mist, unfocusedBorderColor = Color.Transparent
+        ),
         shape = control,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (label == R.string.email) KeyboardType.Email else KeyboardType.Text
@@ -42,10 +59,22 @@ private fun Field(label: Int, value: String, invalid: Boolean, change: (String) 
 }
 
 @Composable
-private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean) {
+private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean, newPassword: Boolean, rejected: Boolean = false) {
     var visible by remember(state) { mutableStateOf(false) }
+    Text(stringResource(label), color = Muted, style = MaterialTheme.typography.labelLarge)
     OutlinedSecureTextField(
+        placeholder = if (!newPassword) { { Text("Введите пароль") } } else null,
         state = state,
+        supportingText = if (invalid) {
+            {
+                val hint = when {
+                    state.text.isEmpty() -> R.string.required_field
+                    newPassword -> R.string.password_hint
+                    else -> R.string.invalid_password
+                }
+                Text(stringResource(hint))
+            }
+        } else null,
         textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
@@ -55,17 +84,22 @@ private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean) {
                 )
             }
         },
-        isError = invalid,
+        isError = invalid || rejected,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Mist, unfocusedContainerColor = Mist,
+            errorContainerColor = Mist, unfocusedBorderColor = Color.Transparent
+        ),
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(label)) },
         shape = control
     )
 }
 
 @Composable
 fun AccountForm(
-    page: Screen, state: UiState, go: (Screen) -> Unit, submit: (Fields, String, String) -> Unit
+    page: Screen, state: UiState, go: (Screen) -> Unit,
+    dismiss: () -> Unit = {}, submit: (Fields, String, String) -> Unit
 ) {
+    val rejected = page == LOGIN && state.error == 401 && !state.expired
     val profile = state.user
     var fields by remember(page) {
         mutableStateOf(profile?.let { Fields(it.email, it.first, it.last, it.middle) }
@@ -76,6 +110,9 @@ fun AccountForm(
     }
     val replacement = remember(page) { TextFieldState() }
     var attempted by remember(page) { mutableStateOf(false) }
+    LaunchedEffect(fields, password.text, replacement.text) {
+        if (attempted && state.error != null) dismiss()
+    }
     val action = when (page) {
         REGISTER -> AccountAction.REGISTER
         EDIT -> AccountAction.EDIT
@@ -89,8 +126,13 @@ fun AccountForm(
             .padding(gutter), verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         if (page == LOGIN) {
-            Caption(stringResource(R.string.college))
-            Spacer(Modifier.height(gutter))
+            Spacer(Modifier.height(6.dp))
+            Brand()
+            Spacer(Modifier.height(6.dp))
+            Text("Вход", style = MaterialTheme.typography.headlineLarge)
+            Text("Войдите, чтобы увидеть расписание", color = Muted)
+            if (state.expired) Notice(Icons.Outlined.Lock, "Сессия истекла", "Войдите снова, чтобы продолжить")
+            Spacer(Modifier.height(4.dp))
         }
         if (page != LOGIN) {
             Field(R.string.last, fields.last, InvalidField.LAST in errors) {
@@ -106,20 +148,24 @@ fun AccountForm(
         if (page == REGISTER) Field(R.string.group, fields.group, InvalidField.GROUP in errors) {
             fields = fields.copy(group = it)
         }
-        Field(R.string.email, fields.email, InvalidField.EMAIL in errors) {
+        Field(R.string.email, fields.email, InvalidField.EMAIL in errors, rejected) {
             fields = fields.copy(email = it)
         }
         PasswordField(
             if (page == EDIT) R.string.current_password else R.string.password,
             password,
-            InvalidField.PASSWORD in errors,
+            InvalidField.PASSWORD in errors, newPassword = page == REGISTER, rejected = rejected
         )
         if (page == EDIT) PasswordField(
             R.string.new_password,
             replacement,
-            InvalidField.NEW_PASSWORD in errors,
+            InvalidField.NEW_PASSWORD in errors, newPassword = true
         )
-        if (page != LOGIN) Caption(stringResource(R.string.password_hint))
+        if (page != LOGIN && InvalidField.NEW_PASSWORD !in errors &&
+            !(page == REGISTER && InvalidField.PASSWORD in errors)
+        ) Caption(stringResource(R.string.password_hint))
+        if (rejected) Text("Неверный email или пароль", color = MaterialTheme.colorScheme.error)
+        else if (!state.expired) state.error?.let { ErrorPanel(it, page, compact = true) }
         if (errors.isNotEmpty()) {
             Text(stringResource(R.string.invalid), color = MaterialTheme.colorScheme.error)
         }
@@ -129,29 +175,34 @@ fun AccountForm(
                 if (fields.invalidFields(action, password.text, replacement.text).isEmpty()) {
                     submit(fields, password.text.toString(), replacement.text.toString())
                 }
-            }, enabled = !state.busy, shape = control, modifier = Modifier
+            }, enabled = !state.busy, shape = control,
+            colors = ButtonDefaults.buttonColors(disabledContainerColor = Green.copy(alpha = .55f),
+                disabledContentColor = Color.White), modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
         ) {
-            Text(
+            if (state.busy) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                Spacer(Modifier.width(gap))
+                Text(if (page == LOGIN) "Входим…" else "Сохраняем…")
+            } else Text(
                 stringResource(
                     when (page) {
                         EDIT -> R.string.save
                         REGISTER -> R.string.create
-                        else -> R.string.login
+                        else -> if (state.error == 0 || state.error == 408 || state.error in 500..599) R.string.retry else R.string.login
                     }
                 )
             )
         }
         if (page == LOGIN) TextButton(
             onClick = { go(REGISTER) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.register)) }
-        if (state.busy) Loading()
+        ) { Text(stringResource(R.string.create)) }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun LoginPreview() {
-    PlannerTheme { AccountForm(LOGIN, UiState(), {}, { _, _, _ -> }) }
+    PlannerTheme { AccountForm(LOGIN, UiState(), {}) { _, _, _ -> } }
 }

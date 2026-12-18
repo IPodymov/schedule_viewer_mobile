@@ -15,32 +15,36 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
     override val signedIn get() = api.signedIn
 
     private suspend fun <T> cached(
-        key: String, fetch: suspend () -> String, decode: (String) -> Pair<T, String>
+        key: String, fetch: suspend () -> String, decode: (String, Long) -> Snapshot<T>
     ): Snapshot<T> {
         val raw = try {
             fetch()
         } catch (error: Problem) {
             if (error.status == 401 && key != "news") clear()
-            if (error.status in 400..499) throw error
+            if (error.status in 400..499 && error.status != 408) throw error
             val stored = cache.get(key) ?: throw error
-            return Snapshot(decode(stored.payload).first, stored.saved, "offline", error.status)
+            return decode(stored.payload, stored.saved).copy(freshness = "offline", failure = error.status)
         }
-        val (value, freshness) = decode(raw)
         val stamp = Clock.System.now().toEpochMilliseconds()
+        val result = decode(raw, stamp)
         cache.put(key, Entry(raw, stamp))
-        return Snapshot(value, stamp, freshness)
+        return result
     }
 
     private fun weekKey(date: LocalDate, group: String?) = "week/${date.monday()}/${group.orEmpty()}"
 
-    private fun decodeWeek(raw: String): Pair<List<Lesson>, String> {
+    private fun decodeWeek(raw: String, saved: Long): Snapshot<List<Lesson>> {
         val dto = json.decodeFromString<WeekDto>(raw)
-        return dto.days.flatMap { it.lessons }.map { it.domain() } to dto.freshness
+        val dates = dto.days.mapNotNull { it.date?.let { date -> LocalDate.parse(date) } }
+        return Snapshot(
+            dto.days.flatMap { it.lessons }.map { it.domain() }, saved, dto.freshness,
+            coveredDays = dates.toSet().takeIf { dates.size == dto.days.size }
+        )
     }
 
     override fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? {
         val entry = cache.get(weekKey(date, group)) ?: return null
-        return runCatching { Snapshot(decodeWeek(entry.payload).first, entry.saved, "cached") }.getOrNull()
+        return runCatching { decodeWeek(entry.payload, entry.saved).copy(freshness = "cached") }.getOrNull()
     }
 
     override suspend fun week(date: LocalDate, group: String?) = cached(
@@ -58,16 +62,16 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         return runCatching { Snapshot(decodeNews(entry.payload), entry.saved, "local") }.getOrNull()
     }
 
-    override suspend fun news() = cached("news", { api.request("news") }) {
-        decodeNews(it) to "fresh"
+    override suspend fun news() = cached("news", { api.request("news") }) { raw, saved ->
+        Snapshot(decodeNews(raw), saved, "fresh")
     }
 
-    override suspend fun groups() = cached("groups", { api.request("groups") }) { raw ->
-        json.decodeFromString<GroupsDto>(raw).groups.map { it.group } to "fresh"
+    override suspend fun groups() = cached("groups", { api.request("groups") }) { raw, saved ->
+        Snapshot(json.decodeFromString<GroupsDto>(raw).groups.map { it.group }, saved, "fresh")
     }.data
 
-    override suspend fun profile() = cached("profile", { api.request("profile") }) {
-        json.decodeFromString<ProfileDto>(it).domain() to "fresh"
+    override suspend fun profile() = cached("profile", { api.request("profile") }) { raw, saved ->
+        Snapshot(json.decodeFromString<ProfileDto>(raw).domain(), saved, "fresh")
     }
 
     override suspend fun login(email: String, password: String) {

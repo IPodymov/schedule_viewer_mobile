@@ -6,6 +6,7 @@ import com.example.shedule_viewer.presentation.Screen
 import com.example.shedule_viewer.presentation.UiState
 import com.example.shedule_viewer.ui.screens.AccountForm
 import com.example.shedule_viewer.ui.screens.Schedule
+import com.example.shedule_viewer.ui.screens.Feed
 import com.example.shedule_viewer.ui.theme.PlannerTheme
 import kotlinx.datetime.*
 import org.junit.Assert.assertEquals
@@ -61,6 +62,92 @@ class FlowsTest {
         compose.onNodeWithText("Сейчас").assertExists()
         compose.onNodeWithText("Практика").performClick()
         compose.runOnIdle { assertEquals(item, selected) }
+    }
+
+    @Test fun networkRetryResubmitsEnteredCredentials() {
+        var attempts = 0
+        compose.setContent {
+            PlannerTheme {
+                AccountForm(Screen.LOGIN, UiState(error = 0), {}) { fields, password, _ ->
+                    assertEquals("test@example.org", fields.email)
+                    assertEquals("test", password)
+                    attempts++
+                }
+            }
+        }
+        val inputs = compose.onAllNodes(hasSetTextAction())
+        inputs[0].performTextInput("test@example.org")
+        inputs[1].performTextInput("test")
+        compose.onNodeWithText("Повторить").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, attempts) }
+    }
+
+    @Test fun failedWeekKeepsCalendarAndRetries() {
+        var retries = 0
+        compose.setContent {
+            PlannerTheme { Schedule(UiState(error = 0), {}, { retries++ }, {}, {}) }
+        }
+        compose.onNodeWithContentDescription("Следующая неделя").assertExists()
+        compose.onNodeWithText("Нет интернета").assertExists()
+        compose.onNodeWithText("Занятий нет").assertDoesNotExist()
+        compose.onNodeWithText("Повторить").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test fun offlineNewsKeepsStoriesAndOneRetry() {
+        val story = Article("Открытая лекция", "12.12.2026", null, "Анонс", "")
+        val state = UiState(news = Snapshot(listOf(story), 1, "offline", 503))
+        var retries = 0
+        compose.setContent { PlannerTheme { Feed(state, { retries++ }, {}) } }
+        compose.onNodeWithText(story.title).assertExists()
+        compose.onNodeWithText("Повторить").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test fun unavailableNewsDoesNotLookEmpty() {
+        compose.setContent { PlannerTheme { Feed(UiState(newsError = 503), {}, {}) } }
+        compose.onNodeWithText("Новости недоступны").assertExists()
+        compose.onNodeWithText("Пока нет новостей").assertDoesNotExist()
+        compose.onNodeWithText("Повторить").assertHasClickAction()
+    }
+
+    @Test fun forbiddenScheduleOffersTeacherGroupSelection() {
+        val user = Profile("", "", "", "", "", true)
+        var opened = false
+        compose.setContent {
+            PlannerTheme { Schedule(UiState(user = user, error = 403), {}, {}, { opened = true }, {}) }
+        }
+        compose.onNodeWithText("Выбрать группу").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
+    }
+
+    @Test fun expiredSessionIsNotBadPassword() {
+        compose.setContent {
+            PlannerTheme {
+                AccountForm(Screen.LOGIN, UiState(error = 401, expired = true), {}) { _, _, _ -> }
+            }
+        }
+        compose.onNodeWithText("Сессия истекла").assertExists()
+        compose.onNodeWithText("Неверный email или пароль").assertDoesNotExist()
+    }
+
+    @Test fun missingDayOffersCurrentWeek() {
+        val state = UiState(week = Snapshot(emptyList(), 1, "fresh", coveredDays = emptySet()))
+        var selected: LocalDate? = null
+        compose.setContent { PlannerTheme { Schedule(state, { selected = it }, {}, {}, {}) } }
+        compose.onNodeWithText("Нет данных на эту дату").assertExists()
+        compose.onNodeWithText("К текущей неделе").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(state.clock.date, selected) }
+    }
+
+    @Test fun partialWeekDoesNotPromiseFreeDay() {
+        val state = UiState(week = Snapshot(emptyList(), 1, "partial"))
+        var retries = 0
+        compose.setContent { PlannerTheme { Schedule(state, {}, { retries++ }, {}, {}) } }
+        compose.onNodeWithText("Получена только часть расписания").assertExists()
+        compose.onNodeWithText("Занятий нет").assertDoesNotExist()
+        compose.onNodeWithText("Повторить загрузку").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
     }
 
     @Test fun advancesOneWeek() {

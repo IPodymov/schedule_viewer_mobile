@@ -25,7 +25,9 @@ data class Lesson(
     val begins get() = LocalDateTime(date, start).toInstant(campusZone).toEpochMilliseconds()
 }
 data class Article(val title: String, val date: String, val image: String?, val text: String, val url: String)
-data class Snapshot<T>(val data: T, val saved: Long, val freshness: String, val failure: Int? = null)
+data class Snapshot<T>(val data: T, val saved: Long, val freshness: String, val failure: Int? = null,
+    val coveredDays: Set<LocalDate>? = null
+)
 class Problem(val status: Int) : Exception()
 
 interface Repository {

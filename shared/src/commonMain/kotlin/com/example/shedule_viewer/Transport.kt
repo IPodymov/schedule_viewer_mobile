@@ -59,6 +59,10 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (_: HttpRequestTimeoutException) {
+            throw Problem(408)
+        } catch (_: io.ktor.client.network.sockets.SocketTimeoutException) {
+            throw Problem(408)
         } catch (_: Exception) {
             throw Problem(0)
         }
@@ -87,7 +91,7 @@ internal data class ProfileDto(
 @Serializable internal data class GroupsDto(val groups: List<GroupDto>)
 @Serializable internal data class GroupDto(val group: String)
 @Serializable internal data class WeekDto(val freshness: String, val days: List<DayDto>)
-@Serializable internal data class DayDto(val lessons: List<LessonDto>)
+@Serializable internal data class DayDto(val lessons: List<LessonDto>, val date: String? = null)
 @Serializable internal data class LessonDto(
     val date: String, val start: String, val end: String, val subject: String,
     val teachers: List<String>, val room: String, val group: String, val subgroup: Int?,

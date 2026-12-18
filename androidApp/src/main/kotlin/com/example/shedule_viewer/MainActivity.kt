@@ -6,6 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -57,7 +61,7 @@ class MainActivity : ComponentActivity() {
             PlannerTheme {
                 Surface(Modifier.fillMaxSize()) {
                     if (state.restoring) {
-                        Loading()
+                        Launch()
                     } else {
                         key(state.user != null) {
                             Root(state, model) { updates.checkNow() }
@@ -75,9 +79,9 @@ class MainActivity : ComponentActivity() {
 data class Route(val screen: Screen)
 
 private val tabs = linkedMapOf(
-    SCHEDULE to Icons.Outlined.CalendarToday,
+    SCHEDULE to Icons.Outlined.EventNote,
     NEWS to Icons.Outlined.Newspaper,
-    MESSAGES to Icons.Outlined.ChatBubbleOutline,
+    MESSAGES to Icons.Outlined.Sms,
     PROFILE to Icons.Outlined.Person
 )
 
@@ -109,29 +113,33 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
     Scaffold(
         bottomBar = {
             if (current in tabs) {
-                NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-                    tabs.forEach { (page, icon) ->
-                        NavigationBarItem(
-                            selected = page == current,
-                            onClick = {
-                                if (page != current) {
-                                    model.leaveTab()
-                                    go(page)
-                                }
-                            },
-                            icon = { Icon(icon, null) },
-                            label = {
-                                Text(
-                                    stringResource(page.label),
-                                    style = MaterialTheme.typography.labelSmall
+                Column {
+                    HorizontalDivider(color = Line)
+                    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+                        tabs.forEach { (page, icon) ->
+                            NavigationBarItem(
+                                selected = page == current,
+                                onClick = {
+                                    if (page != current) {
+                                        model.leaveTab()
+                                        go(page)
+                                    }
+                                },
+                                icon = { Icon(icon, null) },
+                                label = {
+                                    Text(
+                                        stringResource(page.label),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Green,
+                                    selectedTextColor = Green,
+                                    unselectedIconColor = Muted,
+                                    unselectedTextColor = Muted
                                 )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Green,
-                                selectedTextColor = Green,
-                                unselectedIconColor = Muted
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -151,6 +159,7 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                 LaunchedEffect(page) {
                     when {
                         page == NEWS -> model.loadNews()
+                        page == BELLS && state.week == null && !state.busy -> model.refresh(SCHEDULE)
                         page == GROUPS && state.groups == null -> model.refresh(GROUPS)
 
                         page == SCHEDULE && state.week == null &&
@@ -171,56 +180,47 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                         .widthIn(max = 720.dp)
                         .fillMaxSize()
                 ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = gutter, vertical = gap),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (page !in tabs && page != LOGIN) {
-                            IconButton(onClick = ::back, enabled = !state.busy || page == GROUPS) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowBack,
-                                    stringResource(R.string.back)
-                                )
+                    if (page in tabs || state.retrySession) {
+                        Row(Modifier.fillMaxWidth().padding(gutter, inset),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(if (state.retrySession) R.string.profile else page.label),
+                                Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                            if (page == SCHEDULE) {
+                                val teacher = state.user?.teacher == true
+                                val group = state.filter ?: state.user?.group?.takeIf { !teacher && it.isNotBlank() }
+                                Box(Modifier.widthIn(max = 140.dp).then(
+                                    if (teacher) Modifier.clickable { go(GROUPS) } else Modifier
+                                )) { Badge(group ?: stringResource(R.string.all)) }
                             }
                         }
-
-                        Text(
-                            stringResource(if (page == LOGIN) R.string.app_name else page.label),
-                            Modifier.weight(1f),
-                            style = if (page in tabs) {
-                                MaterialTheme.typography.headlineLarge
-                            } else {
-                                MaterialTheme.typography.headlineSmall
+                    } else if (page != LOGIN) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp, 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = ::back, enabled = !state.busy || page == GROUPS,
+                                modifier = Modifier.background(Mist, CircleShape)) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
                             }
-                        )
-
-                        if (page == SCHEDULE) {
-                            IconButton(
-                                enabled = state.week != null,
-                                onClick = { go(BELLS) }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.AccessTime,
-                                    stringResource(R.string.bells),
-                                    tint = Green
-                                )
-                            }
+                            Text(stringResource(if (page == ARTICLE) R.string.news else page.label),
+                                Modifier.weight(1f), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(48.dp))
                         }
                     }
 
-                    state.error?.let { code ->
-                        ErrorPanel(code, page) {
-                            if (state.user == null) model.restore() else model.refresh(page)
+                    if (state.retrySession && state.error != null) {
+                        SessionError(state.error, model::restore) {
+                            if (page == REGISTER) back()
+                            model.logout()
                         }
+                        return@Column
                     }
 
                     when (page) {
                         LOGIN, REGISTER, EDIT -> AccountForm(
                             page,
                             state,
-                            ::go
+                            ::go,
+                            model::dismiss
                         ) { fields, password, new ->
                             model.submit(page, fields, password, new, ::back)
                         }
@@ -234,7 +234,9 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                                 model.select(it)
                                 go(LESSON)
                             },
-                            scheduleScroll
+                            scheduleScroll,
+                            bells = { go(BELLS) },
+                            profile = { go(PROFILE) }
                         )
 
                         NEWS -> Feed(
@@ -252,7 +254,6 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                             state,
                             model,
                             ::go,
-                            ::back,
                             profileScroll,
                             checkUpdates
                         )

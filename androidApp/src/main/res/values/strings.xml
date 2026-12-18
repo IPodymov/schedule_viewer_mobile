@@ -71,6 +71,19 @@
     <string name="stale">Данные могут быть устаревшими</string>
     <string name="offline">Офлайн · Сохранённые данные</string>
     <string name="saved">Загружено %s</string>
+    <string name="timeout">Сервер слишком долго отвечает. Попробуйте ещё раз.</string>
+    <string name="error_news">Не удалось загрузить новости</string>
+    <string name="error_groups">Не удалось загрузить группы</string>
+    <string name="error_session">Не удалось открыть профиль</string>
+    <string name="login_again">Войти заново</string>
+    <string name="error_saved">Не удалось обновить данные. Показываем сохранённую версию.</string>
+    <string name="error_connection">Проверьте подключение к интернету и попробуйте снова.</string>
+    <string name="error_retry">Попробуйте ещё раз через несколько минут.</string>
+    <string name="required_field">Заполните это поле</string>
+    <string name="invalid_email">Введите адрес в формате name@example.ru</string>
+    <string name="invalid_group">Укажите группу в формате 123-45 или 123-45/46</string>
+    <string name="invalid_name">Не более 100 символов</string>
+    <string name="invalid_password">Не более 128 символов</string>
     <string name="network">Нет соединения с сервером</string>
     <string name="bad">Проверьте параметры запроса</string>
     <string name="unauthorized">Проверьте почту и пароль или войдите снова</string>
@@ -81,10 +94,10 @@
     <string name="unavailable">Сервис временно недоступен. Повторите попытку позже.</string>
     <string name="failure">Не удалось загрузить данные</string>
     <plurals name="count">
-        <item quantity="one">%d занятие</item>
-        <item quantity="few">%d занятия</item>
-        <item quantity="many">%d занятий</item>
-        <item quantity="other">%d занятия</item>
+        <item quantity="one">%d пара</item>
+        <item quantity="few">%d пары</item>
+        <item quantity="many">%d пар</item>
+        <item quantity="other">%d пары</item>
     </plurals>
     <string-array name="weekdays">
         <item>Пн</item><item>Вт</item><item>Ср</item><item>Чт</item><item>Пт</item><item>Сб</item><item>Вс</item>
