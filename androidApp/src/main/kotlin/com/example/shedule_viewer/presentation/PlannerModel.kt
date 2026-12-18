@@ -159,19 +159,25 @@ class PlannerModel(
         fields: Fields,
         password: String,
         replacement: String,
+        rememberLogin: Boolean = false,
         done: () -> Unit
     ) {
         runTask(timed = page != Screen.EDIT, loadsWeek = page != Screen.EDIT) {
             when (page) {
-                Screen.REGISTER -> repo.register(fields, password)
-                Screen.LOGIN -> repo.login(fields.email, password)
+                Screen.REGISTER -> repo.register(fields, password, rememberLogin)
+                Screen.LOGIN -> repo.login(fields.email, password, rememberLogin)
                 Screen.EDIT -> {
                     repo.update(fields, password, replacement.ifEmpty { null })
                     if (!repo.signedIn) {
                         reset()
                         return@runTask
                     }
-                    val updatedProfile = runCatching { repo.profile().data }.getOrNull()
+                    val updatedProfile = try {
+                        repo.profile().data
+                    } catch (error: Problem) {
+                        if (error.status == 401) throw error
+                        null
+                    }
                     mutable.update { state ->
                         state.copy(
                             user = updatedProfile ?: state.user?.copy(

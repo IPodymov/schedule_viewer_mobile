@@ -23,11 +23,11 @@ private class Fake : Repository, Reminders {
     override fun cachedWeek(date: LocalDate, group: String?) = savedWeek
     override suspend fun enabled() = false
     override suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: LocalDate) {}
-    override suspend fun login(email: String, password: String) {
+    override suspend fun login(email: String, password: String, remember: Boolean) {
         delay(loginDelay)
         signedIn = true
     }
-    override suspend fun register(fields: Fields, password: String) {}
+    override suspend fun register(fields: Fields, password: String, remember: Boolean) {}
     override suspend fun update(fields: Fields, password: String, replacement: String?) {}
     override suspend fun logout() = clear()
     override fun clear() { signedIn = false }

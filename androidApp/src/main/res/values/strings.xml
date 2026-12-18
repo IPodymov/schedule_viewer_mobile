@@ -49,6 +49,11 @@
     <string name="save">Сохранить</string>
     <string name="create">Создать аккаунт</string>
     <string name="back">Назад</string>
+    <string name="remember_login">Оставаться в аккаунте</string>
+    <string name="remember_hint">Сохранить почту и пароль на этом устройстве в зашифрованном виде для автоматического входа</string>
+    <string name="choose_date">Выбрать дату</string>
+    <string name="previous_month">Предыдущий месяц</string>
+    <string name="next_month">Следующий месяц</string>
     <string name="today">Сегодня</string>
     <string name="previous">Предыдущая неделя</string>
     <string name="next">Следующая неделя</string>

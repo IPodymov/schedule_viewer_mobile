@@ -32,8 +32,8 @@ class Problem(val status: Int) : Exception()
 
 interface Repository {
     val signedIn: Boolean
-    suspend fun login(email: String, password: String)
-    suspend fun register(fields: Fields, password: String)
+    suspend fun login(email: String, password: String, remember: Boolean = false)
+    suspend fun register(fields: Fields, password: String, remember: Boolean = false)
     suspend fun profile(): Snapshot<Profile>
     suspend fun update(fields: Fields, password: String, replacement: String?)
     suspend fun logout()

@@ -221,8 +221,8 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                             state,
                             ::go,
                             model::dismiss
-                        ) { fields, password, new ->
-                            model.submit(page, fields, password, new, ::back)
+                        ) { fields, password, new, rememberLogin ->
+                            model.submit(page, fields, password, new, rememberLogin, ::back)
                         }
 
                         SCHEDULE -> Schedule(

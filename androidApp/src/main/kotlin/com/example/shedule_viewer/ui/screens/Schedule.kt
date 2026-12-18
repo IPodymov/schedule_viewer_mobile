@@ -38,42 +38,66 @@ fun Heading(text: String) = Text(
 private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Boolean) {
     val day = state.day
     val first = day.monday()
-    val last = first.shift(6)
     val today = state.clock.date
     val week = state.week
     val count = state.plan.classes.size
     val days = stringArrayResource(R.array.weekdays)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val label = if (first.month == last.month) "${stringArrayResource(R.array.months)[day.month.ordinal]} ${day.year}"
-            else "${first.format("d MMM")} – ${last.format("d MMM")}"
-        Text(label, Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.today)) { select(today) },
-            style = MaterialTheme.typography.labelLarge)
-        if (state.busy && week == null) Box(Modifier.width(90.dp)) { Placeholder(1f) }
-        else if (week != null) Caption(when {
-            missing -> "Нет данных"
-            week.freshness == "partial" -> "$count получено"
-            count == 0 -> "Нет пар"
-            else -> pluralStringResource(R.plurals.count, count, count)
-        })
-        IconButton(onClick = { select(day.shift(-7)) }, modifier = Modifier.size(36.dp)) {
+        MonthPicker(day, today, select, Modifier.weight(1f))
+        if (day != today) {
+            TextButton(
+                onClick = { select(today) },
+                contentPadding = PaddingValues(horizontal = 6.dp)
+            ) {
+                Text(stringResource(R.string.today))
+            }
+        } else if (state.busy && week == null) Box(Modifier.width(64.dp)) { Placeholder(1f) }
+        else if (week != null) Caption(
+            when {
+                missing -> "Нет данных"
+                week.freshness == "partial" -> "$count получено"
+                count == 0 -> "Нет пар"
+                else -> pluralStringResource(R.plurals.count, count, count)
+            }
+        )
+        IconButton(onClick = { select(day.shift(-7)) }, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Outlined.ChevronLeft, stringResource(R.string.previous), tint = Muted)
         }
-        IconButton(onClick = { select(day.shift(7)) }, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = { select(day.shift(7)) }, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Outlined.ChevronRight, stringResource(R.string.next), tint = Muted)
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+    Row(Modifier
+        .fillMaxWidth()
+        .padding(top = 8.dp, bottom = 8.dp)) {
         days.forEachIndexed { index, name ->
             val date = first.shift(index)
             val selected = day == date
             val color by animateColorAsState(if (selected) Green else Color.White)
-            Column(Modifier.weight(1f).clip(tile).background(color).selectable(selected) { select(date) }
-                .heightIn(min = 68.dp).padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(tile)
+                    .background(color)
+                    .selectable(selected) { select(date) }
+                    .heightIn(min = 68.dp)
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, color = if (selected) Mint else Muted, style = MaterialTheme.typography.bodySmall)
-                Text(date.day.toString(), color = if (selected) Color.White else Ink,
-                    style = MaterialTheme.typography.titleLarge)
-                if (date == today) Box(Modifier.size(4.dp).background(if (selected) Mint else Green, tile))
+                Text(
+                    name,
+                    color = if (selected) Mint else Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    date.day.toString(), color = if (selected) Color.White else Ink,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (date == today) Box(
+                    Modifier
+                        .size(4.dp)
+                        .background(if (selected) Mint else Green, tile)
+                )
             }
         }
     }
@@ -81,24 +105,49 @@ private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Bo
 
 @Composable
 fun LessonTile(lesson: Lesson, active: Boolean, showGroup: Boolean, click: () -> Unit) {
-    Surface(onClick = click, shape = tile, color = if (active) Pine else Mist,
-        contentColor = if (active) Color.White else Ink, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        onClick = click, shape = tile, color = if (active) Pine else Mist,
+        contentColor = if (active) Color.White else Ink, modifier = Modifier.fillMaxWidth()
+    ) {
         Box {
-            if (active) Ornament(Modifier.align(Alignment.BottomEnd).offset(26.dp, 12.dp), Mint)
+            if (active) Ornament(Modifier
+                .align(Alignment.BottomEnd)
+                .offset(26.dp, 12.dp), Mint)
             Column(Modifier.padding(inset, gap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(inset)) {
-                    Text("${lesson.start} – ${lesson.end}", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(inset)
+                ) {
+                    Text(
+                        "${lesson.start} – ${lesson.end}",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     if (active) Badge(stringResource(R.string.now), Lime)
                 }
                 Text(lesson.subject, style = MaterialTheme.typography.titleLarge)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val details = lesson.teachers + listOfNotNull(lesson.group.takeIf { showGroup },
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val details = lesson.teachers + listOfNotNull(
+                        lesson.group.takeIf { showGroup },
                         lesson.subgroup?.let { stringResource(R.string.subgroup, it) })
-                    Text(details.joinToString(" · "), Modifier.weight(1f), color = if (active) Mint else Muted,
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        details.joinToString(" · "),
+                        Modifier.weight(1f),
+                        color = if (active) Mint else Muted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     if (lesson.room.isNotBlank()) {
-                        val room = if (lesson.room.first().isDigit()) "ауд. ${lesson.room}" else lesson.room
-                        Box(Modifier.widthIn(max = 146.dp)) { Badge(room, if (active) Color.White else Line) }
+                        val room = if (lesson.room.first()
+                                .isDigit()
+                        ) "ауд. ${lesson.room}" else lesson.room
+                        Box(Modifier.widthIn(max = 146.dp)) {
+                            Badge(
+                                room,
+                                if (active) Color.White else Line
+                            )
+                        }
                     }
                 }
             }
@@ -110,22 +159,42 @@ fun LessonTile(lesson: Lesson, active: Boolean, showGroup: Boolean, click: () ->
 private fun WeekNotice(week: Snapshot<*>, failure: Int?) {
     when {
         failure != null || week.freshness == "offline" -> {
-            val date = java.text.SimpleDateFormat("d MMMM 'в' HH:mm", java.util.Locale.forLanguageTag("ru"))
+            val date = java.text.SimpleDateFormat(
+                "d MMMM 'в' HH:mm",
+                java.util.Locale.forLanguageTag("ru")
+            )
             date.timeZone = java.util.TimeZone.getTimeZone("Europe/Moscow")
-            Notice(Icons.Outlined.WifiOff, "Офлайн-режим", "Сохранено ${date.format(java.util.Date(week.saved))}")
+            Notice(
+                Icons.Outlined.WifiOff,
+                "Офлайн-режим",
+                "Сохранено ${date.format(java.util.Date(week.saved))}"
+            )
         }
-        week.freshness == "partial" -> Notice(Icons.Outlined.WarningAmber, "Получена только часть расписания",
-            "Остальные данные пока недоступны")
-        else -> Notice(Icons.Outlined.Schedule, "Данные могут быть устаревшими", "Последняя сохранённая версия")
+
+        week.freshness == "partial" -> Notice(
+            Icons.Outlined.WarningAmber, "Получена только часть расписания",
+            "Остальные данные пока недоступны"
+        )
+
+        else -> Notice(
+            Icons.Outlined.Schedule,
+            "Данные могут быть устаревшими",
+            "Последняя сохранённая версия"
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Schedule(
-    state: UiState, select: (LocalDate) -> Unit, refresh: () -> Unit,
-    groups: () -> Unit, open: (Lesson) -> Unit,
-    scroll: LazyListState = rememberLazyListState(), bells: () -> Unit = {}, profile: () -> Unit = {}
+    state: UiState,
+    select: (LocalDate) -> Unit,
+    refresh: () -> Unit,
+    groups: () -> Unit,
+    open: (Lesson) -> Unit,
+    scroll: LazyListState = rememberLazyListState(),
+    bells: () -> Unit = {},
+    profile: () -> Unit = {}
 ) {
     val week = state.week
     val classes = state.plan.classes
@@ -141,37 +210,60 @@ fun Schedule(
             slow = true
         }
     }
-    val complete = day == today && !warning && classes.isNotEmpty() && classes.all { it.end <= state.clock.time }
+    val complete =
+        day == today && !warning && classes.isNotEmpty() && classes.all { it.end <= state.clock.time }
     var expanded by remember(day) { mutableStateOf(false) }
     val next = classes.firstOrNull { it.start > state.clock.time }
-    val pause = day == today && !warning && next != null && classes.any { it.end <= state.clock.time } &&
-        classes.none { it.current(state.clock) }
+    val pause =
+        day == today && !warning && next != null && classes.any { it.end <= state.clock.time } &&
+                classes.none { it.current(state.clock) }
     PullToRefreshBox(isRefreshing = state.busy, onRefresh = refresh, indicator = {}) {
-        LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(horizontal = gutter),
-            verticalArrangement = Arrangement.spacedBy(gap)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = scroll,
+            contentPadding = PaddingValues(horizontal = gutter),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
             item { Column { CalendarBar(state, select, missing) } }
             if (state.busy && week == null) {
                 if (slow) item {
-                    Notice(Icons.Outlined.Schedule, "Загрузка занимает больше времени", "Пытаемся получить расписание", false)
+                    Notice(
+                        Icons.Outlined.Schedule,
+                        "Загрузка занимает больше времени",
+                        "Пытаемся получить расписание",
+                        false
+                    )
                 }
                 items(4) { Skeleton() }
                 return@LazyColumn
             }
             if (week == null) {
                 if (failure != null) item {
-                    Column(Modifier.fillParentMaxHeight(.67f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.Center) {
+                    Column(
+                        Modifier
+                            .fillParentMaxHeight(.67f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         when (failure) {
                             400 -> UnavailableDate { select(today) }
                             403 -> {
                                 val teacher = state.user?.teacher == true
-                                StatePanel(Icons.Outlined.Lock, "Группа недоступна",
+                                StatePanel(
+                                    Icons.Outlined.Lock,
+                                    "Группа недоступна",
                                     "У вашей учётной записи нет доступа к этому расписанию.",
-                                    if (teacher) "Выбрать группу" else "Перейти в профиль", if (teacher) groups else profile)
-                                if (teacher) TextButton(onClick = profile, modifier = Modifier.fillMaxWidth()) {
+                                    if (teacher) "Выбрать группу" else "Перейти в профиль",
+                                    if (teacher) groups else profile
+                                )
+                                if (teacher) TextButton(
+                                    onClick = profile,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Text("Перейти в профиль")
                                 }
                             }
+
                             else -> ErrorPanel(failure, SCHEDULE, retry = refresh)
                         }
                     }
@@ -179,56 +271,106 @@ fun Schedule(
                 return@LazyColumn
             }
             if (state.busy) item {
-                Row(Modifier.fillMaxWidth().background(Mint, control).padding(inset, gap),
-                    horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Mint, control)
+                        .padding(inset, gap),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Обновляем расписание…", color = Green, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Обновляем расписание…",
+                        color = Green,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             } else if (warning) item { WeekNotice(week, failure) }
             if (classes.isEmpty() && !warning && !state.busy) item {
-                Column(Modifier.fillParentMaxHeight(.74f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center) {
+                Column(
+                    Modifier
+                        .fillParentMaxHeight(.74f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     val nextDate = week.data.firstOrNull { it.date > day }?.date
                     when {
                         missing -> UnavailableDate { select(today) }
                         week.data.isEmpty() && week.coveredDays?.size == 7 ->
-                            StatePanel(Icons.Outlined.EventAvailable, "Свободная неделя", "На этой неделе нет занятий.",
-                                "Следующая неделя", { select(day.monday().shift(7)) }, festive = true)
-                        else -> StatePanel(Icons.Outlined.EventAvailable, "Занятий нет",
+                            StatePanel(
+                                Icons.Outlined.EventAvailable,
+                                "Свободная неделя",
+                                "На этой неделе нет занятий.",
+                                "Следующая неделя",
+                                { select(day.monday().shift(7)) },
+                                festive = true
+                            )
+
+                        else -> StatePanel(
+                            Icons.Outlined.EventAvailable, "Занятий нет",
                             "На выбранный день пары не запланированы.",
                             if (nextDate != null) "Следующий учебный день" else "К следующей неделе",
-                            { select(nextDate ?: day.monday().shift(7)) }, festive = true)
+                            { select(nextDate ?: day.monday().shift(7)) }, festive = true
+                        )
                     }
                 }
             }
             if (complete) {
                 item {
-                    StatePanel(Icons.Outlined.NightsStay, "Все пары закончились",
+                    StatePanel(
+                        Icons.Outlined.NightsStay, "Все пары закончились",
                         "На сегодня занятий больше нет.\nХорошего вечера!", "К следующему дню",
-                        { select(day.shift(1)) }, Modifier.fillParentMaxHeight(.6f), festive = true)
+                        { select(day.shift(1)) }, Modifier.fillParentMaxHeight(.6f), festive = true
+                    )
                 }
-                item { MenuRow(Icons.Outlined.Check, "Прошедшие занятия · ${classes.size}") { expanded = !expanded } }
+                item {
+                    MenuRow(
+                        Icons.Outlined.Check,
+                        "Прошедшие занятия · ${classes.size}"
+                    ) { expanded = !expanded }
+                }
             }
             if (pause && next != null) item {
-                val minutes = (next.start.toSecondOfDay() - state.clock.time.toSecondOfDay() + 59) / 60
-                Column(Modifier.fillMaxWidth().background(Pine, tile).padding(gutter),
-                    verticalArrangement = Arrangement.spacedBy(gap)) {
+                val minutes =
+                    (next.start.toSecondOfDay() - state.clock.time.toSecondOfDay() + 59) / 60
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Pine, tile)
+                        .padding(gutter),
+                    verticalArrangement = Arrangement.spacedBy(gap)
+                ) {
                     Text("Сейчас перерыв", color = Mint)
-                    Text("До пары $minutes мин", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "До пары $minutes мин",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall
+                    )
                     Text("Далее · ${next.subject}", color = Mint)
                 }
             }
             if (!complete || expanded) {
-                val ordered = if (pause) classes.sortedBy { it.end <= state.clock.time } else classes
+                val ordered =
+                    if (pause) classes.sortedBy { it.end <= state.clock.time } else classes
                 val finished = ordered.indexOfFirst { it.end <= state.clock.time }
                 itemsIndexed(ordered) { index, lesson ->
                     if (pause && index == finished) Heading("Завершённые занятия")
-                    LessonTile(lesson, lesson.current(state.clock), state.user?.teacher == true) { open(lesson) }
+                    LessonTile(
+                        lesson,
+                        lesson.current(state.clock),
+                        state.user?.teacher == true
+                    ) { open(lesson) }
                 }
             }
             if (warning && !state.busy) item {
-                TextButton(onClick = refresh, shape = control, modifier = Modifier.fillMaxWidth().background(Mist, control)
-                    .heightIn(min = 54.dp)) {
+                TextButton(
+                    onClick = refresh,
+                    shape = control,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Mist, control)
+                        .heightIn(min = 54.dp)
+                ) {
                     Text(if (week.freshness == "stale") "Обновить" else "Повторить загрузку")
                 }
             }
@@ -242,6 +384,8 @@ fun Schedule(
 
 @Composable
 private fun UnavailableDate(today: () -> Unit) {
-    StatePanel(Icons.Outlined.EventNote, "Нет данных на эту дату",
-        "Расписание на выбранную дату сейчас недоступно.", "К текущей неделе", today)
+    StatePanel(
+        Icons.Outlined.EventNote, "Нет данных на эту дату",
+        "Расписание на выбранную дату сейчас недоступно.", "К текущей неделе", today
+    )
 }

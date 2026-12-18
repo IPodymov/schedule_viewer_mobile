@@ -74,12 +74,13 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         Snapshot(json.decodeFromString<ProfileDto>(raw).domain(), saved, "fresh")
     }
 
-    override suspend fun login(email: String, password: String) {
-        cache.clearPrivate()
+    override suspend fun login(email: String, password: String, remember: Boolean) {
+        clear()
         api.request("auth/login", buildJsonObject {
             put("email", email)
             put("password", password)
         })
+        if (remember) api.rememberLogin(email, password)
     }
 
     private fun JsonObjectBuilder.identity(fields: Fields) {
@@ -89,13 +90,14 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         put("middle_name", fields.middle)
     }
 
-    override suspend fun register(fields: Fields, password: String) {
-        cache.clearPrivate()
+    override suspend fun register(fields: Fields, password: String, remember: Boolean) {
+        clear()
         val raw = api.request("auth/register", buildJsonObject {
             identity(fields)
             put("group_number", fields.group)
             put("password", password)
         })
+        if (remember) api.rememberLogin(fields.email, password)
         cache.put("profile", Entry(raw, Clock.System.now().toEpochMilliseconds()))
     }
 
@@ -108,7 +110,9 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
             put("current_password", password)
             if (!replacement.isNullOrBlank()) put("new_password", replacement)
         })
-        if (replacement != null || !signedIn) clear()
+        val email = json.decodeFromString<ProfileDto>(raw).email
+        api.profileChanged(email, replacement ?: password, replacement != null)
+        if (!signedIn) clear()
         else cache.put("profile", Entry(raw, Clock.System.now().toEpochMilliseconds()))
     }
 

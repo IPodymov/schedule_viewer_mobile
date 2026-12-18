@@ -36,8 +36,8 @@ class PlannerApp : Application() {
     }
 }
 
-private class Vault(context: Context) : Session {
-    private val prefs = context.getSharedPreferences("private", Context.MODE_PRIVATE)
+internal class Vault(context: Context, storage: String = "private") : Session {
+    private val prefs = context.getSharedPreferences(storage, Context.MODE_PRIVATE)
     private val alias = "campus_session"
     private val key: SecretKey
         get() {
@@ -54,23 +54,34 @@ private class Vault(context: Context) : Session {
             }.generateKey()
         }
     override var token: String?
-        get() {
-            val encoded = prefs.getString("session", null) ?: return null
-            return runCatching {
-                val data = Base64.decode(encoded, Base64.NO_WRAP)
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, data.copyOf(12)))
-                cipher.doFinal(data, 12, data.size - 12).decodeToString()
-            }.getOrNull()
+        get() = read("session")
+        set(value) = write("session", value)
+
+    override var savedLogin: String?
+        get() = read("login")
+        set(value) = write("login", value)
+
+    // Preserve compatibility with cookies encrypted without associated data.
+    private fun read(name: String): String? {
+        val encoded = prefs.getString(name, null) ?: return null
+        return runCatching {
+            val data = Base64.decode(encoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, data.copyOf(12)))
+            if (name != "session") cipher.updateAAD(name.encodeToByteArray())
+            cipher.doFinal(data, 12, data.size - 12).decodeToString()
+        }.getOrNull()
+    }
+
+    private fun write(name: String, value: String?) {
+        val encrypted = value?.let {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            if (name != "session") cipher.updateAAD(name.encodeToByteArray())
+            Base64.encodeToString(
+                cipher.iv + cipher.doFinal(it.encodeToByteArray()), Base64.NO_WRAP
+            )
         }
-        set(value) {
-            val encrypted = value?.let {
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.ENCRYPT_MODE, key)
-                Base64.encodeToString(
-                    cipher.iv + cipher.doFinal(it.encodeToByteArray()), Base64.NO_WRAP
-                )
-            }
-            check(prefs.edit().putString("session", encrypted).commit())
-        }
+        check(prefs.edit().putString(name, encrypted).commit())
+    }
 }

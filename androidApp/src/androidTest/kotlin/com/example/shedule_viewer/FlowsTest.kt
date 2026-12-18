@@ -21,7 +21,8 @@ class FlowsTest {
         var password = ""
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(), {}) { fields, value, _ ->
+                AccountForm(Screen.LOGIN, UiState(), {}) { fields, value, _, remember ->
+                    assertEquals(true, remember)
                     submitted = fields.email
                     password = value
                 }
@@ -30,6 +31,7 @@ class FlowsTest {
         val inputs = compose.onAllNodes(hasSetTextAction())
         inputs[0].performTextInput("test@example.org")
         inputs[1].performTextInput("test")
+        compose.onNodeWithText("Оставаться в аккаунте").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Показать пароль").performClick()
         compose.onNodeWithContentDescription("Скрыть пароль").performClick()
         compose.onNodeWithContentDescription("Показать пароль").assertExists()
@@ -43,7 +45,7 @@ class FlowsTest {
     @Test fun incompleteRegistrationDoesNotSubmit() {
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.REGISTER, UiState(), {}) { _, _, _ -> error("Unexpected submission") }
+                AccountForm(Screen.REGISTER, UiState(), {}) { _, _, _, _ -> error("Unexpected submission") }
             }
         }
         compose.onNodeWithText("Создать аккаунт").performScrollTo().performClick()
@@ -68,7 +70,7 @@ class FlowsTest {
         var attempts = 0
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(error = 0), {}) { fields, password, _ ->
+                AccountForm(Screen.LOGIN, UiState(error = 0), {}) { fields, password, _, _ ->
                     assertEquals("test@example.org", fields.email)
                     assertEquals("test", password)
                     attempts++
@@ -124,7 +126,7 @@ class FlowsTest {
     @Test fun expiredSessionIsNotBadPassword() {
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(error = 401, expired = true), {}) { _, _, _ -> }
+                AccountForm(Screen.LOGIN, UiState(error = 401, expired = true), {}) { _, _, _, _ -> }
             }
         }
         compose.onNodeWithText("Сессия истекла").assertExists()
@@ -148,6 +150,23 @@ class FlowsTest {
         compose.onNodeWithText("Занятий нет").assertDoesNotExist()
         compose.onNodeWithText("Повторить загрузку").performClick()
         compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test fun monthPickerCrossesYearAndReturnsToToday() {
+        val clock = LocalDateTime(2026, 12, 31, 12, 0)
+        val state = androidx.compose.runtime.mutableStateOf(UiState(clock = clock))
+        compose.setContent {
+            PlannerTheme {
+                Schedule(state.value, { state.value = state.value.copy(day = it) }, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Декабрь 2026").performClick()
+        compose.onNodeWithContentDescription("Следующий месяц").performClick()
+        compose.onNodeWithText("Январь 2027").assertIsDisplayed()
+        compose.onNodeWithText("15").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(LocalDate(2027, 1, 15), state.value.day) }
+        compose.onNodeWithText("Сегодня").performClick()
+        compose.runOnIdle { assertEquals(clock.date, state.value.day) }
     }
 
     @Test fun advancesOneWeek() {

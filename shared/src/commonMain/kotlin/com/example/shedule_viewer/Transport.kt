@@ -7,11 +7,14 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 
 interface Session {
     var token: String?
+    var savedLogin: String?
 }
 
 internal val json = Json { ignoreUnknownKeys = true }
@@ -25,14 +28,52 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
             connectTimeoutMillis = 20_000
         }
     }
-    val signedIn get() = session.token != null
-    fun forget() { session.token = null }
+    private val renewal = Mutex()
+    val signedIn get() = session.token != null || session.savedLogin != null
+
+    fun forget() {
+        session.savedLogin = null
+        session.token = null
+    }
+
+    internal fun rememberLogin(email: String, password: String) {
+        session.savedLogin = buildJsonObject {
+            put("email", email)
+            put("password", password)
+        }.toString()
+    }
+
+    internal fun profileChanged(email: String, password: String, changedPassword: Boolean) {
+        if (session.savedLogin != null) rememberLogin(email, password)
+        if (changedPassword) session.token = null
+    }
 
     internal suspend fun request(
         path: String, body: JsonObject? = null, date: String? = null, group: String? = null
     ): String {
+        val requiresSession = !path.startsWith("auth/") && path != "news"
+        val token = if (requiresSession || path == "auth/logout") session.token else null
+        try {
+            return send(path, body, date, group, token)
+        } catch (error: Problem) {
+            if (!requiresSession || error.status != 401) throw error
+        }
+
+        // Profile and week are fetched in parallel. Only the first 401 renews the session.
+        val renewed = renewal.withLock {
+            if (session.token == token) {
+                val login = session.savedLogin ?: throw Problem(401)
+                send("auth/login", json.parseToJsonElement(login).jsonObject, null, null, null)
+            }
+            session.token ?: throw Problem(401)
+        }
+        return send(path, body, date, group, renewed)
+    }
+
+    private suspend fun send(
+        path: String, body: JsonObject?, date: String?, group: String?, token: String?
+    ): String {
         val publicFeed = path == "news"
-        val token = if (publicFeed) null else session.token
         val response = try {
             client.request("https://mpu-schedule-viewer.onrender.com/api/$path") {
                 if (publicFeed || path == "schedule" || path == "profile" && body == null ||
@@ -66,15 +107,16 @@ class ScheduleApi(engine: HttpClientEngine, private val session: Session) {
         } catch (_: Exception) {
             throw Problem(0)
         }
-        if (!publicFeed && response.status.value == 401) forget()
         if (!response.status.isSuccess()) throw Problem(response.status.value)
         if (publicFeed) return response.bodyAsText()
         val cookie = response.headers.getAll(HttpHeaders.SetCookie)
             ?.firstOrNull { it.startsWith("schedule_session=") }
-        if (cookie != null) {
-            session.token = cookie.substringBefore(';').substringAfter('=').trim('"').ifBlank { null }
+        val value = cookie?.substringBefore(';')?.substringAfter('=')?.trim('"')?.ifBlank { null }
+        if (path == "auth/login" || path == "auth/register") {
+            session.token = value ?: throw Problem(401)
+        } else if (cookie != null && session.token == token) {
+            session.token = value
         }
-        if ((path == "auth/login" || path == "auth/register") && !signedIn) throw Problem(401)
         return response.bodyAsText()
     }
 }

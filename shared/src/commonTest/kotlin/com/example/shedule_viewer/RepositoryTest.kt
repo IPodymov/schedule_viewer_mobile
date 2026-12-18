@@ -4,12 +4,15 @@ import io.ktor.client.engine.mock.*
 import io.ktor.content.*
 import io.ktor.http.*
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
 private class Memory : Session, Cache {
     override var token: String? = null
+    override var savedLogin: String? = null
     val entries = mutableMapOf<String, Entry>()
     override fun get(key: String) = entries[key]
     override fun put(key: String, entry: Entry) { entries[key] = entry }
@@ -38,6 +41,61 @@ class RepositoryTest {
         repo.login("student@example.org", "test")
         assertTrue(repo.signedIn)
         assertEquals(401, assertFailsWith<Problem> { repo.profile() }.status)
+        assertFalse(repo.signedIn)
+    }
+
+    @Test fun rememberedLoginRenewsOnceAfterRestartAndLogoutClearsSecrets() = runTest {
+        var logins = 0
+        fun repository() = RemoteRepository(ScheduleApi(MockEngine { request ->
+            when {
+                request.url.encodedPath == "/api/auth/login" -> {
+                    assertNull(request.headers[HttpHeaders.Cookie])
+                    logins++
+                    respond("", HttpStatusCode.NoContent,
+                        headersOf(HttpHeaders.SetCookie, "schedule_session=token$logins; Path=/api"))
+                }
+                request.url.encodedPath == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)
+                request.headers[HttpHeaders.Cookie] == "schedule_session=token2" ->
+                    respond("""{"days":[],"freshness":"fresh"}""")
+                else -> {
+                    delay(10)
+                    respond("", HttpStatusCode.Unauthorized)
+                }
+            }
+        }, store), store)
+        repository().login("student@example.org", "test", remember = true)
+        val restored = repository()
+        val first = async { restored.week(monday, null) }
+        val second = async { restored.week(monday.shift(7), null) }
+        assertEquals("fresh", first.await().freshness)
+        assertEquals("fresh", second.await().freshness)
+        assertEquals(2, logins)
+        restored.logout()
+        assertNull(store.savedLogin)
+        assertFalse(repository().signedIn)
+    }
+
+    @Test fun offlineLogoutCannotRestoreAccount() = runTest {
+        store.token = "session"
+        store.savedLogin = "saved"
+        store.put("profile", Entry("profile", 1))
+        val repo = RemoteRepository(ScheduleApi(MockEngine { error("Offline") }, store), store)
+        assertFailsWith<Problem> { repo.logout() }
+        assertFalse(repo.signedIn)
+        assertNull(store.savedLogin)
+        assertNull(store.get("profile"))
+    }
+
+    @Test fun rejectedSavedPasswordDoesNotLoop() = runTest {
+        store.token = "expired"
+        store.savedLogin = """{"email":"student@example.org","password":"old"}"""
+        var requests = 0
+        val repo = RemoteRepository(ScheduleApi(MockEngine {
+            requests++
+            respond("", HttpStatusCode.Unauthorized)
+        }, store), store)
+        assertEquals(401, assertFailsWith<Problem> { repo.profile() }.status)
+        assertEquals(2, requests)
         assertFalse(repo.signedIn)
     }
 
