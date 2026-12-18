@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,10 +24,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.*
 import androidx.navigation.toRoute
 import com.example.shedule_viewer.presentation.PlannerModel
@@ -84,6 +91,24 @@ private val tabs = linkedMapOf(
     MESSAGES to Icons.Outlined.Sms,
     PROFILE to Icons.Outlined.Person
 )
+
+private val tabMotion = tween<IntOffset>(durationMillis = 280, easing = FastOutSlowInEasing)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabDirection(): SlideDirection? {
+    val from = tabs.keys.indexOf(initialState.toRoute<Route>().screen)
+    val to = tabs.keys.indexOf(targetState.toRoute<Route>().screen)
+    if (from < 0 || to < 0 || from == to) return null
+    return if (to > from) SlideDirection.Start else SlideDirection.End
+}
+
+internal fun NavGraphBuilder.plannerScreens(content: @Composable (Screen) -> Unit) {
+    composable<Route>(
+        enterTransition = { tabDirection()?.let { slideIntoContainer(it, tabMotion) } },
+        exitTransition = { tabDirection()?.let { slideOutOfContainer(it, tabMotion) } }
+    ) { destination ->
+        content(destination.toRoute<Route>().screen)
+    }
+}
 
 @Composable
 private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) {
@@ -153,9 +178,7 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                 .consumeWindowInsets(padding)
                 .imePadding()
         ) {
-            composable<Route> { destination ->
-                val page = destination.toRoute<Route>().screen
-
+            plannerScreens { page ->
                 LaunchedEffect(page) {
                     when {
                         page == NEWS -> model.loadNews()
