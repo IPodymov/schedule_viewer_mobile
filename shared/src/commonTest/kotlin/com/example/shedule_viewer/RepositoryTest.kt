@@ -33,6 +33,15 @@ class RepositoryTest {
     ))
     private val monday = LocalDate(2026, 12, 14)
 
+    @Test fun selectedGroupIsPrivateToSession() {
+        val api = ScheduleApi(MockEngine { error("Unexpected request") }, store)
+        RemoteRepository(api, store).rememberGroup("123-45")
+        val restored = RemoteRepository(api, store)
+        assertEquals("123-45", restored.selectedGroup())
+        restored.clear()
+        assertNull(restored.selectedGroup())
+    }
+
     @Test fun loginCookieAndUnauthorized() = runTest {
         val engine = MockEngine { request ->
             when (request.url.encodedPath) {
@@ -173,6 +182,7 @@ class RepositoryTest {
 
     @Test fun missingTimeAndRoomDoNotDiscardTheWeek() = runTest {
         val repo = RemoteRepository(ScheduleApi(MockEngine {
+            assertEquals("123-45", it.url.parameters["group"])
             respond("""{"days":[{"date":"$monday","lessons":[
                 {"date":"$monday","start":null,"end":null,"room":null,"teachers":[],
                 "group":"123-45","subject":"Практика","subgroup":null,"source_url":""},
@@ -180,7 +190,8 @@ class RepositoryTest {
                 "group":"123-45","subject":"Лекция","subgroup":null,"source_url":""}
             ]}],"freshness":"fresh"}""")
         }, store), store)
-        val result = LoadWeek(repo).personal(monday).data
+        val student = Profile("", "", "", "", "123-45", false)
+        val result = LoadWeek(repo)(student, monday, null).data
         assertEquals(2, result.size)
         assertEquals("09:00 – 10:30", result.first().timeLabel)
         assertNull(result.last().begins)

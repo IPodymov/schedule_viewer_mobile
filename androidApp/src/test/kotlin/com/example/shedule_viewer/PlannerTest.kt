@@ -13,7 +13,11 @@ import kotlin.time.Clock
 private class Fake : Repository, Reminders {
     override var signedIn = true
     var teacher = false
-    private val user get() = Profile("", "", "", "", "", teacher)
+    var ownGroup = "123-45"
+    var selection: String? = null
+    override fun selectedGroup() = selection
+    override fun rememberGroup(group: String) { selection = group }
+    private val user get() = Profile("", "", "", "", ownGroup, teacher)
     var calls = 0
     var requested: String? = null
     var denied = false
@@ -23,7 +27,11 @@ private class Fake : Repository, Reminders {
     var weekSaved = 1L
     var weekDelay = 0L
     var savedWeek: Snapshot<List<Lesson>>? = null
-    override fun cachedWeek(date: LocalDate, group: String?) = savedWeek
+    var previewGroup: String? = null
+    override fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? {
+        previewGroup = group
+        return savedWeek
+    }
     override suspend fun enabled() = false
     override suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: LocalDate) {}
     override suspend fun login(email: String, password: String, remember: Boolean): Profile {
@@ -41,7 +49,12 @@ private class Fake : Repository, Reminders {
         delay(profileDelay)
         return Snapshot(user, 1, "fresh")
     }
-    override suspend fun groups() = emptyList<GroupOption>()
+    var options = listOf(GroupOption("A", now().date))
+    var groupError: Int? = null
+    override suspend fun groups(): List<GroupOption> {
+        groupError?.let { throw Problem(it) }
+        return options
+    }
     var newsCalls = 0
     var newsDelay = 0L
     var savedNews: Snapshot<List<Article>>? = null
@@ -86,6 +99,8 @@ class PlannerTest {
                 model.submit(page, Fields("test@example.org"), "test", "") {}
                 runCurrent()
                 assertTrue(fake.remembered)
+                assertEquals(1, fake.calls)
+                assertEquals(fake.ownGroup, fake.requested)
             }
         }
     }
@@ -229,12 +244,15 @@ class PlannerTest {
         }
     }
 
-    @Test fun unauthorizedWeekCancelsSlowProfile() = runTest {
+    @Test fun unauthorizedWeekClearsSessionAfterProfile() = runTest {
         val fake = Fake().apply {
             denied = true
             profileDelay = 20_000
         }
         withPlanner(fake) { model ->
+            assertEquals(0, fake.calls)
+            advanceTimeBy(20_000)
+            runCurrent()
             assertFalse(fake.signedIn)
             assertFalse(model.state.value.busy)
             assertNull(model.state.value.user)
@@ -255,12 +273,60 @@ class PlannerTest {
         }
     }
 
+    @Test fun unavailableGroupsNeverRequestAllLessonsAndCanBeRetried() = runTest {
+        val fake = Fake().apply {
+            teacher = true
+            ownGroup = ""
+            groupError = 503
+        }
+        withPlanner(fake) { model ->
+            assertNotNull(model.state.value.user)
+            assertEquals(503, model.state.value.error)
+            assertEquals(0, fake.calls)
+            fake.groupError = null
+            fake.options = emptyList()
+            model.refresh(Screen.SCHEDULE)
+            runCurrent()
+            assertNull(model.state.value.error)
+            assertNull(fake.previewGroup)
+            assertEquals(0, fake.calls)
+            fake.options = listOf(GroupOption("B", now().date))
+            model.refresh(Screen.SCHEDULE)
+            runCurrent()
+            assertEquals("B", fake.previewGroup)
+            assertEquals("B", fake.requested)
+            assertEquals(1, fake.calls)
+        }
+    }
+
+    @Test fun restoresSelectedGroupOnFirstRequest() = runTest {
+        val fake = Fake().apply {
+            teacher = true
+            ownGroup = ""
+        }
+        withPlanner(fake) { model ->
+            assertEquals("A", fake.requested)
+            model.date(model.state.value.day, "B")
+            runCurrent()
+            assertEquals("B", fake.requested)
+        }
+        fake.calls = 0
+        fake.requested = null
+        fake.previewGroup = null
+        withPlanner(fake) { model ->
+            assertEquals("B", model.state.value.filter)
+            assertEquals("B", fake.previewGroup)
+            assertEquals("B", fake.requested)
+            assertEquals(1, fake.calls)
+        }
+    }
+
     @Test fun filtersAndSorts() = runTest {
         val fake = Fake()
         val load = LoadWeek(fake)
         val day = now().date
         val data = load(fake.profile().data, day, "A")
-        assertNull(fake.requested)
+        assertEquals(fake.ownGroup, fake.requested)
         assertEquals(LocalTime(8, 30), data.data.first().start)
         fake.teacher = true
         load(fake.profile().data, day, "A")

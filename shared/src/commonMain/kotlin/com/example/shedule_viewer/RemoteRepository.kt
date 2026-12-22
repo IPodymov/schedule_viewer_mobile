@@ -37,6 +37,12 @@ class RemoteRepository(private val api: ScheduleApi, private val cache: Cache) :
         return result
     }
 
+    override fun selectedGroup() = cache.get("selectedGroup")?.payload
+
+    override fun rememberGroup(group: String) {
+        cache.put("selectedGroup", Entry(group, Clock.System.now().toEpochMilliseconds()))
+    }
+
     private fun weekKey(date: LocalDate, group: String?) = "week/${date.monday()}/${group.orEmpty()}"
 
     private fun decodeWeek(raw: String, saved: Long): Snapshot<List<Lesson>> {

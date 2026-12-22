@@ -261,6 +261,15 @@ fun Schedule(
                 return@LazyColumn
             }
             if (week == null) {
+                if (failure == null && state.user != null && state.filter == null) item {
+                    StatePanel(
+                        Icons.Outlined.Person,
+                        stringResource(R.string.no_groups),
+                        "Обновите список групп или проверьте данные профиля.",
+                        stringResource(R.string.retry),
+                        refresh
+                    )
+                }
                 if (failure != null) item {
                     Column(
                         Modifier

@@ -123,6 +123,19 @@ class FlowsTest {
         compose.runOnIdle { assertEquals(true, opened) }
     }
 
+    @Test fun emptyGroupListOffersScheduleRetry() {
+        var retries = 0
+        val teacher = Profile("", "", "", "", "", teacher = true)
+        compose.setContent {
+            PlannerTheme {
+                Schedule(UiState(user = teacher, restoring = false), {}, { retries++ }, {}, {})
+            }
+        }
+        compose.onNodeWithText("Доступных групп пока нет").assertExists()
+        compose.onNodeWithText("Повторить").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test fun expiredSessionIsNotBadPassword() {
         compose.setContent {
             PlannerTheme {

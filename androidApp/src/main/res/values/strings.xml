@@ -43,7 +43,6 @@
     <string name="middle">Отчество (если есть)</string>
     <string name="group">Группа</string>
     <string name="group_name">Группа %s</string>
-    <string name="all">Все группы</string>
     <string name="student">Студент</string>
     <string name="teacher">Преподаватель</string>
     <string name="save">Сохранить</string>

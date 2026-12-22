@@ -254,7 +254,7 @@ private fun Root(
                                 val group = state.filter ?: state.user?.group?.takeIf { !teacher && it.isNotBlank() }
                                 Box(Modifier.widthIn(max = 140.dp).then(
                                     if (teacher) Modifier.clickable { go(GROUPS) } else Modifier
-                                )) { Badge(group ?: stringResource(R.string.all)) }
+                                )) { Badge(group ?: stringResource(if (teacher) R.string.groups else R.string.group)) }
                             }
                         }
                     } else if (page != LOGIN) {

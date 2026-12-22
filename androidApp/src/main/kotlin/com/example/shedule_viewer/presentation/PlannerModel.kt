@@ -14,6 +14,7 @@ interface Reminders {
     suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: LocalDate)
 }
 
+@androidx.annotation.Keep
 @kotlinx.serialization.Serializable
 enum class Screen {
     LOGIN, REGISTER, SCHEDULE, GROUPS, LESSON, BELLS, NEWS,
@@ -137,28 +138,16 @@ class PlannerModel(
     }
 
     private suspend fun account(authenticated: Profile? = null) = coroutineScope {
-        val initial = current
-        val week = async {
-            try {
-                Result.success(load.personal(initial.day))
-            } catch (error: Problem) {
-                // Invalidate the session immediately, even if the profile is still loading.
-                if (error.status == 401) throw error
-                Result.failure(error)
-            }
-        }
         val alerts = async { reminders.enabled() }
         val profile = authenticated ?: repo.profile().data
-        val defaultGroup = profile.group.takeIf { it.isNotBlank() }
-            ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull().orEmpty()
         val enabled = alerts.await()
         mutable.update {
             it.copy(
-                user = profile, filter = defaultGroup, restoring = false, alerts = enabled
+                user = profile, filter = null, restoring = false, alerts = enabled,
+                week = null
             )
         }
-        if (!week.isCompleted) previewWeek(initial.day, defaultGroup)
-        publishWeek(initial, week.await().getOrThrow())
+        fetchWeek()
         viewModelScope.launch { if (current.user != null) loadNews() }
     }
 
@@ -203,13 +192,14 @@ class PlannerModel(
     private suspend fun fetchWeek() {
         val initial = current
         val user = initial.user ?: return
-        val group = initial.filter ?: user.group.takeIf { it.isNotBlank() }
-            ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull().orEmpty()
+        val group = initial.filter ?: load.initialGroup(user) ?: return
+        currentCoroutineContext().ensureActive()
+        if (initial.filter == null) mutable.update { it.copy(filter = group) }
         if (initial.week == null) previewWeek(initial.day, group)
         publishWeek(initial, load(user, initial.day, group))
     }
 
-    private suspend fun previewWeek(day: LocalDate, group: String?) {
+    private suspend fun previewWeek(day: LocalDate, group: String) {
         val cached = load.cached(day, group) ?: return
         currentCoroutineContext().ensureActive()
         mutable.update { it.copy(week = cached) }
@@ -218,17 +208,23 @@ class PlannerModel(
     private suspend fun publishWeek(initial: UiState, result: Snapshot<List<Lesson>>) {
         currentCoroutineContext().ensureActive()
         mutable.update { it.copy(week = result) }
-        if (current.alerts && initial.filter == null) {
+        if (current.alerts) {
             reminders.apply(true, result.data, initial.day.monday())
         }
     }
 
     fun date(day: LocalDate, group: String? = current.filter) {
-        val targetGroup = group ?: current.filter ?: current.user?.group?.takeIf { it.isNotBlank() } ?: ""
+        val user = current.user ?: return
+        val targetGroup = group?.takeIf { user.canFilterGroups && it.isNotBlank() }
+            ?: current.filter ?: user.group.takeIf { it.isNotBlank() }
+        val changed = targetGroup != current.filter
         val reload =
-            current.day.monday() != day.monday() || targetGroup != current.filter || current.week == null
+            current.day.monday() != day.monday() || changed || current.week == null
         mutable.update { it.copy(day = day, filter = targetGroup, week = if (reload) null else it.week) }
-        if (reload) refresh(Screen.SCHEDULE)
+        if (reload) runTask(timed = true, loadsWeek = true) {
+            if (changed && targetGroup != null) repo.rememberGroup(targetGroup)
+            fetchWeek()
+        }
     }
 
     private fun Snapshot<List<Article>>.isRecent() =
@@ -288,9 +284,8 @@ class PlannerModel(
     }
 
     fun toggle(value: Boolean) = runTask {
-        val data =
-            if (!value) emptyList() else current.week?.data?.takeIf { current.filter == null }
-                ?: load(current.user ?: return@runTask, current.day, null).data
+        if (value && current.week == null) fetchWeek()
+        val data = if (value) current.week?.data ?: return@runTask else emptyList()
         reminders.apply(value, data, current.day.monday())
         mutable.update { it.copy(alerts = value) }
     }

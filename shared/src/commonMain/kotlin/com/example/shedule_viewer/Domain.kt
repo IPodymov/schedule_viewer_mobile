@@ -1,7 +1,10 @@
+@file:OptIn(ExperimentalTime::class)
+
 package com.example.shedule_viewer
 
 import kotlinx.datetime.*
 import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 val campusZone = TimeZone.of("Europe/Moscow")
 fun now() = Clock.System.now().toLocalDateTime(campusZone)
@@ -68,6 +71,8 @@ interface Repository {
     suspend fun logout()
     fun clear()
     suspend fun groups(): List<GroupOption>
+    fun selectedGroup(): String? = null
+    fun rememberGroup(group: String) {}
     fun cachedWeek(date: LocalDate, group: String?): Snapshot<List<Lesson>>? = null
     suspend fun week(date: LocalDate, group: String?): Snapshot<List<Lesson>>
     fun cachedNews(): Snapshot<List<Article>>? = null
@@ -87,19 +92,20 @@ class LoadWeek(private val repository: Repository) {
             )
         )
 
-    fun cached(day: LocalDate, group: String?) = repository.cachedWeek(day, group)?.sorted()
+    fun cached(day: LocalDate, group: String) = repository.cachedWeek(day, group)?.sorted()
 
-    suspend fun personal(day: LocalDate) = repository.week(day, null).sorted()
+    suspend fun initialGroup(user: Profile): String? {
+        val own = user.group.takeIf { it.isNotBlank() }
+        if (!user.canFilterGroups) return own
+        return repository.selectedGroup()?.takeIf { it.isNotBlank() }
+            ?: own
+            ?: repository.groups().firstOrNull { it.group.isNotBlank() }?.group
+    }
 
     suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?): Snapshot<List<Lesson>> {
-        val group = if (user.canFilterGroups) {
-            filter?.takeIf { it.isNotBlank() }
-                ?: user.group.takeIf { it.isNotBlank() }
-                ?: repository.groups().firstOrNull()?.group.orEmpty()
-        } else {
-            user.group.takeIf { it.isNotBlank() }
-                ?: repository.groups().firstOrNull()?.group?.takeIf { it.isNotBlank() }
-        }
+        val group = filter?.takeIf { user.canFilterGroups && it.isNotBlank() }
+            ?: user.group.takeIf { it.isNotBlank() }
+            ?: throw Problem(403)
         return repository.week(day, group).sorted()
     }
 }
