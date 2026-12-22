@@ -12,6 +12,7 @@ kotlin {
     }
 }
 dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     coreLibraryDesugaring(libs.desugar)
     implementation(libs.material3)
     implementation(libs.materialiconsextended)
@@ -51,8 +52,8 @@ android {
         applicationId = "com.example.shedule_viewer"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
     }
     packaging {
         resources {

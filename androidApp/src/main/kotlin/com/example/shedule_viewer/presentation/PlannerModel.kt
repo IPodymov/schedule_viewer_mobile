@@ -3,6 +3,7 @@ package com.example.shedule_viewer.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.shedule_viewer.*
+import com.example.shedule_viewer.platform.BellStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
@@ -53,7 +54,6 @@ data class UiState(
     val groups: List<String>? = null,
     val lesson: Lesson? = null,
     val article: Article? = null,
-    val profileOffline: Boolean = false,
     val alerts: Boolean = false
 ) {
     val plan get() = DayPlan(week?.data.orEmpty(), day)
@@ -62,8 +62,16 @@ data class UiState(
 class PlannerModel(
     private val repo: Repository,
     private val reminders: Reminders,
-    private val io: CoroutineDispatcher = Dispatchers.IO
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val bellStore: BellStore? = null
 ) : ViewModel() {
+    private val bellData = MutableStateFlow(defaultBells)
+    internal val bells = bellData.asStateFlow()
+
+    internal suspend fun syncBells() = withContext(io) {
+        bellStore?.sync { bellData.value = it }
+    }
+
     private val mutable = MutableStateFlow(UiState())
     val state = mutable.asStateFlow()
     private val current get() = state.value
@@ -81,10 +89,10 @@ class PlannerModel(
         restore()
     }
 
-    private fun runTask(timed: Boolean = false, loadsWeek: Boolean = false, work: suspend () -> Unit) {
+    private fun runTask(timed: Boolean = false, loadsWeek: Boolean = false, quiet: Boolean = false, work: suspend () -> Unit) {
         val previous = task
         previous?.cancel()
-        mutable.update { it.copy(busy = true, error = null, retrySession = false, expired = false) }
+        mutable.update { it.copy(busy = !quiet, error = null, retrySession = false, expired = false) }
         task = viewModelScope.launch(io) {
             try {
                 if (timed) {
@@ -145,8 +153,7 @@ class PlannerModel(
         val enabled = alerts.await()
         mutable.update {
             it.copy(
-                user = profile.data, restoring = false, alerts = enabled,
-                profileOffline = profile.failure != null
+                user = profile.data, restoring = false, alerts = enabled
             )
         }
         if (!week.isCompleted) previewWeek(initial.day, null)
@@ -159,13 +166,12 @@ class PlannerModel(
         fields: Fields,
         password: String,
         replacement: String,
-        rememberLogin: Boolean = false,
         done: () -> Unit
     ) {
         runTask(timed = page != Screen.EDIT, loadsWeek = page != Screen.EDIT) {
             when (page) {
-                Screen.REGISTER -> repo.register(fields, password, rememberLogin)
-                Screen.LOGIN -> repo.login(fields.email, password, rememberLogin)
+                Screen.REGISTER -> repo.register(fields, password, remember = true)
+                Screen.LOGIN -> repo.login(fields.email, password, remember = true)
                 Screen.EDIT -> {
                     repo.update(fields, password, replacement.ifEmpty { null })
                     if (!repo.signedIn) {
@@ -186,8 +192,7 @@ class PlannerModel(
                                 first = fields.first.trim().ifEmpty { state.user.first },
                                 last = fields.last.trim().ifEmpty { state.user.last },
                                 middle = fields.middle.trim().ifEmpty { state.user.middle }
-                            ),
-                            profileOffline = false
+                            )
                         )
                     }
                     withContext(Dispatchers.Main) { done() }
@@ -271,12 +276,22 @@ class PlannerModel(
         }
     }
 
+    internal fun refreshWeekIfNeeded() {
+        val state = current
+        if (state.user == null || state.busy || task?.isActive == true || state.error in listOf(400, 403)) return
+        val week = state.week
+        if (week != null && week.failure == null && state.error == null &&
+            Clock.System.now().toEpochMilliseconds() - week.saved in 0L until 5 * 60_000L
+        ) return
+        runTask(timed = true, loadsWeek = true, quiet = week != null) { fetchWeek() }
+    }
+
     fun refresh(page: Screen) {
         if (page == Screen.NEWS) return loadNews(force = true)
         runTask(timed = true, loadsWeek = page == Screen.SCHEDULE) {
             if (page == Screen.PROFILE) {
                 val profile = repo.profile()
-                mutable.update { it.copy(user = profile.data, profileOffline = profile.failure != null) }
+                mutable.update { it.copy(user = profile.data) }
             } else if (page == Screen.GROUPS) {
                 val result = repo.groups()
                 mutable.update { it.copy(groups = result) }

@@ -38,15 +38,23 @@ internal fun LocalDate.format(pattern: String): String =
 
 @Composable
 fun Brand(size: Dp = 56.dp) {
-    Icon(Icons.Outlined.EventNote, null, Modifier.size(size)
-        .background(Pine, androidx.compose.foundation.shape.RoundedCornerShape(28))
-        .padding(size * .23f), tint = Color.White)
+    Icon(
+        Icons.Outlined.EventNote, null, Modifier
+            .size(size)
+            .background(Pine, androidx.compose.foundation.shape.RoundedCornerShape(28))
+            .padding(size * .23f), tint = Color.White
+    )
 }
 
 @Composable
 fun Launch() {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(gutter),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
         Brand(96.dp)
         Spacer(Modifier.height(28.dp))
         Text(stringResource(R.string.schedule), style = MaterialTheme.typography.headlineLarge)
@@ -63,8 +71,10 @@ fun Ornament(modifier: Modifier = Modifier, color: Color = Green) {
     Canvas(modifier.size(116.dp)) {
         repeat(18) {
             rotate(it * 10f) {
-                drawOval(color.copy(alpha = .45f), Offset(0f, size.height * .30f),
-                    Size(size.width, size.height * .40f), style = Stroke(.85.dp.toPx()))
+                drawOval(
+                    color.copy(alpha = .45f), Offset(0f, size.height * .30f),
+                    Size(size.width, size.height * .40f), style = Stroke(.85.dp.toPx())
+                )
             }
         }
     }
@@ -72,29 +82,59 @@ fun Ornament(modifier: Modifier = Modifier, color: Color = Green) {
 
 @Composable
 fun Badge(value: String, background: Color = Mist, color: Color = Ink) {
-    Text(value, Modifier.background(background, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp),
-        color = color, style = MaterialTheme.typography.labelMedium, fontSize = 13.sp)
+    Text(
+        value,
+        Modifier
+            .background(background, CircleShape)
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        color = color,
+        style = MaterialTheme.typography.labelMedium,
+        fontSize = 13.sp
+    )
 }
 
 @Composable
 fun MenuRow(icon: ImageVector, label: String, value: String? = null, click: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().clip(control).background(Mist)
-        .then(if (click == null) Modifier else Modifier.clickable(onClick = click))
-        .heightIn(min = 62.dp).padding(horizontal = inset, vertical = gap),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(control)
+            .background(Mist)
+            .then(if (click == null) Modifier else Modifier.clickable(onClick = click))
+            .heightIn(min = 62.dp)
+            .padding(horizontal = inset, vertical = gap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
         Icon(icon, null, Modifier.size(21.dp), tint = Green)
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontSize = 15.sp)
+        Text(
+            label,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontSize = 15.sp
+        )
         if (value != null) Caption(value)
-        if (click != null) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = Muted)
+        if (click != null) Icon(
+            Icons.Outlined.ChevronRight,
+            null,
+            Modifier.size(20.dp),
+            tint = Muted
+        )
     }
 }
 
 @Composable
 fun Notice(icon: ImageVector, title: String, body: String, warning: Boolean = true) {
     val color = if (warning) Amber else Green
-    Row(Modifier.fillMaxWidth().background(if (warning) Cream else Mint, control)
-        .padding(inset, gap).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (warning) Cream else Mint, control)
+            .padding(inset, gap)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
         Icon(icon, null, Modifier.size(22.dp), tint = color)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = color, style = MaterialTheme.typography.labelLarge)
@@ -105,13 +145,21 @@ fun Notice(icon: ImageVector, title: String, body: String, warning: Boolean = tr
 
 @Composable
 fun Placeholder(width: Float, height: Dp = 14.dp) {
-    Box(Modifier.fillMaxWidth(width).height(height).background(Line, control))
+    Box(Modifier
+        .fillMaxWidth(width)
+        .height(height)
+        .background(Line, control))
 }
 
 @Composable
 fun Skeleton(hero: Boolean = false, plain: Boolean = false) {
-    Column(Modifier.fillMaxWidth().background(if (plain) Color.White else Mist, tile).padding(inset),
-        verticalArrangement = Arrangement.spacedBy(inset)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(if (plain) Color.White else Mist, tile)
+            .padding(inset),
+        verticalArrangement = Arrangement.spacedBy(inset)
+    ) {
         Placeholder(.34f, if (hero) 26.dp else 14.dp)
         if (hero) Spacer(Modifier.height(10.dp))
         Placeholder(.68f, if (hero) 26.dp else 21.dp)
@@ -129,23 +177,56 @@ fun StatePanel(
     icon: ImageVector, title: String, body: String, action: String? = null,
     onAction: () -> Unit = {}, modifier: Modifier = Modifier, festive: Boolean = false
 ) {
-    Column(modifier.fillMaxWidth().padding(vertical = gutter).semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = gutter)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
         Box {
             val shape = androidx.compose.foundation.shape.RoundedCornerShape(30)
-            Icon(icon, null, Modifier.size(if (festive) 124.dp else 94.dp).background(Mint, shape)
-                .then(if (festive) Modifier.padding(10.dp).background(Color(0xFFE9F8EF), shape) else Modifier)
-                .padding(23.dp), tint = Green)
-            if (festive) Icon(Icons.Outlined.AutoAwesome, null, Modifier.align(Alignment.TopEnd).size(20.dp), tint = Green)
+            Icon(
+                icon, null, Modifier
+                    .size(if (festive) 124.dp else 94.dp)
+                    .background(Mint, shape)
+                    .then(
+                        if (festive) Modifier
+                            .padding(10.dp)
+                            .background(Color(0xFFE9F8EF), shape) else Modifier
+                    )
+                    .padding(23.dp), tint = Green
+            )
+            if (festive) Icon(
+                Icons.Outlined.AutoAwesome,
+                null,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(20.dp),
+                tint = Green
+            )
         }
         Spacer(Modifier.height(20.dp))
-        Text(title, Modifier.semantics { heading() }, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.headlineSmall, fontSize = 24.sp)
+        Text(
+            title, Modifier.semantics { heading() }, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.headlineSmall, fontSize = 24.sp
+        )
         Spacer(Modifier.height(10.dp))
-        Text(body, color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            body,
+            color = Muted,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge
+        )
         if (action != null) {
             Spacer(Modifier.height(28.dp))
-            Button(onClick = onAction, shape = control, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+            Button(
+                onClick = onAction,
+                shape = control,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
+            ) {
                 Text(action, fontSize = 16.sp)
             }
         }

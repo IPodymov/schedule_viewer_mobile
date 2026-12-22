@@ -12,8 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.res.stringResource
@@ -31,17 +29,27 @@ import com.example.shedule_viewer.presentation.UiState
 import com.example.shedule_viewer.ui.theme.*
 
 @Composable
-private fun Field(label: Int, value: String, invalid: Boolean, rejected: Boolean = false, change: (String) -> Unit) {
+private fun Field(
+    label: Int,
+    value: String,
+    invalid: Boolean,
+    rejected: Boolean = false,
+    change: (String) -> Unit
+) {
     val hint = when {
         value.isBlank() -> R.string.required_field
         label == R.string.email -> R.string.invalid_email
         label == R.string.group -> R.string.invalid_group
         else -> R.string.invalid_name
     }
-    Text(if (label == R.string.email) "Email" else stringResource(label),
-        color = Muted, style = MaterialTheme.typography.labelLarge)
+    Text(
+        if (label == R.string.email) "Email" else stringResource(label),
+        color = Muted, style = MaterialTheme.typography.labelLarge
+    )
     OutlinedTextField(
-        placeholder = if (label == R.string.email) { { Text("name@example.com") } } else null,
+        placeholder = if (label == R.string.email) {
+            { Text("name@example.com") }
+        } else null,
         value = value,
         onValueChange = change,
         modifier = Modifier.fillMaxWidth(),
@@ -62,11 +70,19 @@ private fun Field(label: Int, value: String, invalid: Boolean, rejected: Boolean
 }
 
 @Composable
-private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean, newPassword: Boolean, rejected: Boolean = false) {
+private fun PasswordField(
+    label: Int,
+    state: TextFieldState,
+    invalid: Boolean,
+    newPassword: Boolean,
+    rejected: Boolean = false
+) {
     var visible by remember(state) { mutableStateOf(false) }
     Text(stringResource(label), color = Muted, style = MaterialTheme.typography.labelLarge)
     OutlinedSecureTextField(
-        placeholder = if (!newPassword) { { Text("Введите пароль") } } else null,
+        placeholder = if (!newPassword) {
+            { Text("Введите пароль") }
+        } else null,
         state = state,
         supportingText = if (invalid) {
             {
@@ -100,7 +116,7 @@ private fun PasswordField(label: Int, state: TextFieldState, invalid: Boolean, n
 @Composable
 fun AccountForm(
     page: Screen, state: UiState, go: (Screen) -> Unit,
-    dismiss: () -> Unit = {}, submit: (Fields, String, String, Boolean) -> Unit
+    dismiss: () -> Unit = {}, submit: (Fields, String, String) -> Unit
 ) {
     val rejected = page == LOGIN && state.error == 401 && !state.expired
     val profile = state.user
@@ -112,7 +128,6 @@ fun AccountForm(
         TextFieldState()
     }
     val replacement = remember(page) { TextFieldState() }
-    var rememberLogin by remember(page) { mutableStateOf(false) }
     var attempted by remember(page) { mutableStateOf(false) }
     LaunchedEffect(fields, password.text, replacement.text) {
         if (attempted && state.error != null) dismiss()
@@ -135,7 +150,11 @@ fun AccountForm(
             Spacer(Modifier.height(6.dp))
             Text("Вход", style = MaterialTheme.typography.headlineLarge)
             Text("Войдите, чтобы увидеть расписание", color = Muted)
-            if (state.expired) Notice(Icons.Outlined.Lock, "Сессия истекла", "Войдите снова, чтобы продолжить")
+            if (state.expired) Notice(
+                Icons.Outlined.Lock,
+                "Сессия истекла",
+                "Войдите снова, чтобы продолжить"
+            )
             Spacer(Modifier.height(4.dp))
         }
         if (page != LOGIN) {
@@ -168,18 +187,7 @@ fun AccountForm(
         if (page != LOGIN && InvalidField.NEW_PASSWORD !in errors &&
             !(page == REGISTER && InvalidField.PASSWORD in errors)
         ) Caption(stringResource(R.string.password_hint))
-        if (page != EDIT) {
-            Row(Modifier.fillMaxWidth().toggleable(rememberLogin, enabled = !state.busy,
-                role = Role.Checkbox, onValueChange = { rememberLogin = it }),
-                verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = rememberLogin, onCheckedChange = null)
-                Spacer(Modifier.width(gap))
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    Text(stringResource(R.string.remember_login), style = MaterialTheme.typography.labelLarge)
-                    Caption(stringResource(R.string.remember_hint))
-                }
-            }
-        }
+        if (page != EDIT) Caption(stringResource(R.string.remember_hint))
         if (rejected) Text("Неверный email или пароль", color = MaterialTheme.colorScheme.error)
         else if (!state.expired) state.error?.let { ErrorPanel(it, page, compact = true) }
         if (errors.isNotEmpty()) {
@@ -189,16 +197,26 @@ fun AccountForm(
             onClick = {
                 attempted = true
                 if (fields.invalidFields(action, password.text, replacement.text).isEmpty()) {
-                    submit(fields, password.text.toString(), replacement.text.toString(), rememberLogin)
+                    submit(
+                        fields,
+                        password.text.toString(),
+                        replacement.text.toString()
+                    )
                 }
             }, enabled = !state.busy, shape = control,
-            colors = ButtonDefaults.buttonColors(disabledContainerColor = Green.copy(alpha = .55f),
-                disabledContentColor = Color.White), modifier = Modifier
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = Green.copy(alpha = .55f),
+                disabledContentColor = Color.White
+            ), modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
         ) {
             if (state.busy) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier.size(20.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
                 Spacer(Modifier.width(gap))
                 Text(if (page == LOGIN) "Входим…" else "Сохраняем…")
             } else Text(
@@ -220,5 +238,5 @@ fun AccountForm(
 @Preview(showBackground = true)
 @Composable
 private fun LoginPreview() {
-    PlannerTheme { AccountForm(LOGIN, UiState(), {}) { _, _, _, _ -> } }
+    PlannerTheme { AccountForm(LOGIN, UiState(), {}) { _, _, _ -> } }
 }

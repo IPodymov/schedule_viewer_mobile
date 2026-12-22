@@ -24,8 +24,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
+import kotlinx.datetime.LocalDate
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -60,10 +66,19 @@ class MainActivity : ComponentActivity() {
             val model = viewModel<PlannerModel> {
                 PlannerModel(
                     this@MainActivity.get<Repository>(),
-                    this@MainActivity.get<Reminders>()
+                    this@MainActivity.get<Reminders>(),
+                    bellStore = this@MainActivity.get()
                 )
             }
             val state by model.state.collectAsStateWithLifecycle()
+            LaunchedEffect(model) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    while (true) {
+                        model.syncBells()
+                        delay(15 * 60_000L)
+                    }
+                }
+            }
 
             PlannerTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -110,12 +125,39 @@ internal fun NavGraphBuilder.plannerScreens(content: @Composable (Screen) -> Uni
     }
 }
 
+@Suppress("LongParameterList", "CyclomaticComplexMethod", "LongMethod")
 @Composable
-private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) {
+private fun Root(
+    state: UiState,
+    checkUpdates: () -> Unit,
+    onDismiss: () -> Unit = {},
+    onLeaveTab: () -> Unit = {},
+    onLoadNews: () -> Unit = {},
+    onRefresh: (Screen) -> Unit = {},
+    onDate: (LocalDate) -> Unit = {},
+    onSelectLesson: (Lesson) -> Unit = {},
+    onSelectArticle: (Article) -> Unit = {},
+    onRestore: () -> Unit = {},
+    onLogout: () -> Unit = {},
+    onSubmit: (Screen, Fields, String, String, () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    model: PlannerModel? = null
+) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val start = if (state.user == null) LOGIN else SCHEDULE
     val current = entry?.toRoute<Route>()?.screen ?: start
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(current, model, lifecycle) {
+        if (current == SCHEDULE && model != null) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    model.refreshWeekIfNeeded()
+                    delay(60_000L)
+                }
+            }
+        }
+    }
 
     val scheduleScroll = rememberLazyListState()
     val newsScroll = rememberLazyListState()
@@ -123,15 +165,15 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
 
     fun go(page: Screen) {
         if (nav.currentBackStackEntry?.toRoute<Route>()?.screen == page) return
-        model.dismiss()
+        onDismiss()
         nav.navigate(Route(page)) {
             if (page in tabs) popUpTo(nav.graph.startDestinationId) { inclusive = true }
         }
     }
 
     fun back() {
-        if (current == GROUPS && state.busy) model.leaveTab()
-        model.dismiss()
+        if (current == GROUPS && state.busy) onLeaveTab()
+        onDismiss()
         nav.popBackStack()
     }
 
@@ -146,7 +188,7 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                                 selected = page == current,
                                 onClick = {
                                     if (page != current) {
-                                        model.leaveTab()
+                                        onLeaveTab()
                                         go(page)
                                     }
                                 },
@@ -181,12 +223,11 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
             plannerScreens { page ->
                 LaunchedEffect(page) {
                     when {
-                        page == NEWS -> model.loadNews()
-                        page == BELLS && state.week == null && !state.busy -> model.refresh(SCHEDULE)
-                        page == GROUPS && state.groups == null -> model.refresh(GROUPS)
+                        page == NEWS -> onLoadNews()
+                        page == GROUPS && state.groups == null -> onRefresh(GROUPS)
 
                         page == SCHEDULE && state.week == null &&
-                                !state.busy && state.error == null -> model.refresh(SCHEDULE)
+                                !state.busy && state.error == null -> onRefresh(SCHEDULE)
 
                         page == LESSON && state.lesson == null ||
                                 page == ARTICLE && state.article == null -> back()
@@ -231,9 +272,9 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                     }
 
                     if (state.retrySession && state.error != null) {
-                        SessionError(state.error, model::restore) {
+                        SessionError(state.error, onRestore) {
                             if (page == REGISTER) back()
-                            model.logout()
+                            onLogout()
                         }
                         return@Column
                     }
@@ -243,18 +284,18 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
                             page,
                             state,
                             ::go,
-                            model::dismiss
-                        ) { fields, password, new, rememberLogin ->
-                            model.submit(page, fields, password, new, rememberLogin, ::back)
+                            onDismiss
+                        ) { fields, password, new ->
+                            onSubmit(page, fields, password, new, ::back)
                         }
 
                         SCHEDULE -> Schedule(
                             state,
-                            { model.date(it) },
-                            { model.refresh(page) },
+                            { onDate(it) },
+                            { onRefresh(page) },
                             { go(GROUPS) },
                             {
-                                model.select(it)
+                                onSelectLesson(it)
                                 go(LESSON)
                             },
                             scheduleScroll,
@@ -264,25 +305,60 @@ private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) 
 
                         NEWS -> Feed(
                             state,
-                            { model.refresh(page) },
+                            { onRefresh(page) },
                             {
-                                model.select(it)
+                                onSelectArticle(it)
                                 go(ARTICLE)
                             },
                             newsScroll
                         )
 
-                        else -> Secondary(
-                            page,
-                            state,
-                            model,
-                            ::go,
-                            profileScroll,
-                            checkUpdates
-                        )
+                        else -> {
+                            if (model != null) {
+                                Secondary(
+                                    page,
+                                    state,
+                                    model,
+                                    ::go,
+                                    profileScroll,
+                                    checkUpdates
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Root(state: UiState, model: PlannerModel, checkUpdates: () -> Unit) {
+    Root(
+        state = state,
+        checkUpdates = checkUpdates,
+        onDismiss = model::dismiss,
+        onLeaveTab = model::leaveTab,
+        onLoadNews = model::loadNews,
+        onRefresh = model::refresh,
+        onDate = model::date,
+        onSelectLesson = model::select,
+        onSelectArticle = model::select,
+        onRestore = model::restore,
+        onLogout = model::logout,
+        onSubmit = model::submit,
+        model = model
+    )
+}
+
+@Suppress("UnusedPrivateMember")
+@Preview(showBackground = true)
+@Composable
+private fun RootPreview() {
+    PlannerTheme {
+        Root(
+            state = UiState(restoring = false, user = null),
+            checkUpdates = {}
+        )
     }
 }

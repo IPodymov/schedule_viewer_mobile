@@ -39,12 +39,13 @@ internal fun MonthPicker(
     }
 
     Box(modifier) {
-        Row(Modifier
-            .clip(control)
-            .clickable(onClickLabel = stringResource(R.string.choose_date)) {
-                expanded = !expanded
-            }
-            .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .clip(control)
+                .clickable(onClickLabel = stringResource(R.string.choose_date)) {
+                    expanded = !expanded
+                }
+                .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label(day),
                 Modifier.weight(1f, fill = false),

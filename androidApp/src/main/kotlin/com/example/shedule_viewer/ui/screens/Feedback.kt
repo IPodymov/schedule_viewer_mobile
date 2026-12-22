@@ -22,7 +22,10 @@ import com.example.shedule_viewer.ui.theme.*
 @Composable
 fun SessionError(code: Int, retry: () -> Unit, login: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(gutter),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -53,7 +56,8 @@ fun ErrorPanel(code: Int, page: Screen, compact: Boolean = false, retry: (() -> 
     if (compact) {
         val saved = page == Screen.SCHEDULE || page == Screen.NEWS
         Row(
-            announce.fillMaxWidth()
+            announce
+                .fillMaxWidth()
                 .background(if (saved) Mist else MaterialTheme.colorScheme.errorContainer, control)
                 .padding(inset),
             horizontalArrangement = Arrangement.spacedBy(gap)
@@ -72,18 +76,37 @@ fun ErrorPanel(code: Int, page: Screen, compact: Boolean = false, retry: (() -> 
     }
 
     val (symbol, title, description) = when (page) {
-        Screen.PROFILE -> Triple(Icons.Outlined.Person, "Профиль недоступен",
-            "Не удалось загрузить ваши данные.\nПопробуйте ещё раз.")
-        Screen.NEWS -> Triple(Icons.Outlined.Newspaper, "Новости недоступны",
-            "Не удалось получить публикации.\nПопробуйте обновить ленту.")
-        Screen.GROUPS -> Triple(Icons.Outlined.Person, "Не удалось загрузить группы",
-            "Список доступных групп временно недоступен.")
+        Screen.PROFILE -> Triple(
+            Icons.Outlined.Person, "Профиль недоступен",
+            "Не удалось загрузить ваши данные.\nПопробуйте ещё раз."
+        )
+
+        Screen.NEWS -> Triple(
+            Icons.Outlined.Newspaper, "Новости недоступны",
+            "Не удалось получить публикации.\nПопробуйте обновить ленту."
+        )
+
+        Screen.GROUPS -> Triple(
+            Icons.Outlined.Person, "Не удалось загрузить группы",
+            "Список доступных групп временно недоступен."
+        )
+
         else -> when (code) {
-            0 -> Triple(Icons.Outlined.WifiOff, "Нет интернета", "Проверьте подключение к Wi-Fi\nили мобильной сети.")
-            408, 504 -> Triple(Icons.Outlined.Schedule, "Не удалось загрузить",
-                "Сервер слишком долго отвечает.\nПопробуйте загрузить данные снова.")
-            else -> Triple(Icons.Outlined.Dns, "Расписание недоступно",
-                "Сервер временно не отвечает.\nПопробуйте ещё раз чуть позже.")
+            0 -> Triple(
+                Icons.Outlined.Schedule,
+                "Не удалось подключиться к серверу",
+                "Попробуйте загрузить расписание ещё раз."
+            )
+
+            408, 504 -> Triple(
+                Icons.Outlined.Schedule, "Не удалось загрузить",
+                "Сервер слишком долго отвечает.\nПопробуйте загрузить данные снова."
+            )
+
+            else -> Triple(
+                Icons.Outlined.Dns, "Расписание недоступно",
+                "Сервер временно не отвечает.\nПопробуйте ещё раз чуть позже."
+            )
         }
     }
     StatePanel(symbol, title, description, stringResource(R.string.retry), retry ?: {})

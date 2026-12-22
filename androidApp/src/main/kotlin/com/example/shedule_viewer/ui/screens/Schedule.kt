@@ -12,6 +12,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.*
@@ -34,12 +35,47 @@ fun Heading(text: String) = Text(
     text, style = MaterialTheme.typography.titleMedium,
     modifier = Modifier.semantics { heading() })
 
+private val lessonColors = listOf(
+    Color(0xFF586BFF), Color(0xFFA653FF), Color(0xFFE448BC), Color(0xFFFF575E),
+    Color(0xFFFF922F), Color(0xFF24BF79), Color(0xFF23BBDD)
+)
+
+@Composable
+private fun LessonDots(lessons: List<Lesson>, selected: Boolean) {
+    val count = lessons.size
+    val label = if (count > 0) pluralStringResource(R.plurals.count, count, count) else null
+    Canvas(Modifier
+        .fillMaxWidth()
+        .height(5.dp)
+        .semantics {
+            if (label != null) contentDescription = label
+        }) {
+        if (count == 0) return@Canvas
+        val step = minOf(8.dp.toPx(), size.width / count)
+        val radius = minOf(size.height / 2, step * 0.34f)
+        val start = center.x - step * (count - 1) / 2
+        lessons.forEachIndexed { index, lesson ->
+            val color = lessonColors[lesson.subject.hashCode().mod(lessonColors.size)]
+            drawCircle(
+                color = if (selected) androidx.compose.ui.graphics.lerp(
+                    color,
+                    Color.White,
+                    0.32f
+                ) else color,
+                radius = radius,
+                center = Offset(start + index * step, center.y)
+            )
+        }
+    }
+}
+
 @Composable
 private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Boolean) {
     val day = state.day
     val first = day.monday()
     val today = state.clock.date
     val week = state.week
+    val lessonsByDay = remember(week?.data) { week?.data.orEmpty().groupBy(Lesson::date) }
     val count = state.plan.classes.size
     val days = stringArrayResource(R.array.weekdays)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,9 +103,11 @@ private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Bo
             Icon(Icons.Outlined.ChevronRight, stringResource(R.string.next), tint = Muted)
         }
     }
-    Row(Modifier
-        .fillMaxWidth()
-        .padding(top = 8.dp, bottom = 8.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 8.dp)
+    ) {
         days.forEachIndexed { index, name ->
             val date = first.shift(index)
             val selected = day == date
@@ -79,6 +117,7 @@ private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Bo
                     .weight(1f)
                     .clip(tile)
                     .background(color)
+                    .then(if (date == today) Modifier.border(1.dp, Green, tile) else Modifier)
                     .selectable(selected) { select(date) }
                     .heightIn(min = 68.dp)
                     .padding(vertical = 7.dp),
@@ -93,11 +132,7 @@ private fun CalendarBar(state: UiState, select: (LocalDate) -> Unit, missing: Bo
                     date.day.toString(), color = if (selected) Color.White else Ink,
                     style = MaterialTheme.typography.titleLarge
                 )
-                if (date == today) Box(
-                    Modifier
-                        .size(4.dp)
-                        .background(if (selected) Mint else Green, tile)
-                )
+                LessonDots(lessonsByDay[date].orEmpty(), selected)
             }
         }
     }
@@ -110,9 +145,11 @@ fun LessonTile(lesson: Lesson, active: Boolean, showGroup: Boolean, click: () ->
         contentColor = if (active) Color.White else Ink, modifier = Modifier.fillMaxWidth()
     ) {
         Box {
-            if (active) Ornament(Modifier
-                .align(Alignment.BottomEnd)
-                .offset(26.dp, 12.dp), Mint)
+            if (active) Ornament(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(26.dp, 12.dp), Mint
+            )
             Column(Modifier.padding(inset, gap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -156,21 +193,8 @@ fun LessonTile(lesson: Lesson, active: Boolean, showGroup: Boolean, click: () ->
 }
 
 @Composable
-private fun WeekNotice(week: Snapshot<*>, failure: Int?) {
+private fun WeekNotice(week: Snapshot<*>) {
     when {
-        failure != null || week.freshness == "offline" -> {
-            val date = java.text.SimpleDateFormat(
-                "d MMMM 'в' HH:mm",
-                java.util.Locale.forLanguageTag("ru")
-            )
-            date.timeZone = java.util.TimeZone.getTimeZone("Europe/Moscow")
-            Notice(
-                Icons.Outlined.WifiOff,
-                "Офлайн-режим",
-                "Сохранено ${date.format(java.util.Date(week.saved))}"
-            )
-        }
-
         week.freshness == "partial" -> Notice(
             Icons.Outlined.WarningAmber, "Получена только часть расписания",
             "Остальные данные пока недоступны"
@@ -202,7 +226,7 @@ fun Schedule(
     val today = state.clock.date
     val failure = state.error ?: week?.failure
     val missing = week?.coveredDays?.contains(day) == false && classes.isEmpty()
-    val warning = failure != null || week?.freshness in listOf("partial", "offline", "stale")
+    val warning = week?.freshness in listOf("partial", "stale")
     var slow by remember(day.monday(), state.busy) { mutableStateOf(false) }
     LaunchedEffect(day.monday(), state.busy) {
         if (state.busy) {
@@ -285,7 +309,7 @@ fun Schedule(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
-            } else if (warning) item { WeekNotice(week, failure) }
+            } else if (warning) item { WeekNotice(week) }
             if (classes.isEmpty() && !warning && !state.busy) item {
                 Column(
                     Modifier

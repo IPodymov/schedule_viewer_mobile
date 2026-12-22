@@ -16,18 +16,21 @@ private class Fake : Repository, Reminders {
     var calls = 0
     var requested: String? = null
     var denied = false
+    var remembered = false
     var loginDelay = 0L
     var profileDelay = 0L
+    var weekSaved = 1L
     var weekDelay = 0L
     var savedWeek: Snapshot<List<Lesson>>? = null
     override fun cachedWeek(date: LocalDate, group: String?) = savedWeek
     override suspend fun enabled() = false
     override suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: LocalDate) {}
     override suspend fun login(email: String, password: String, remember: Boolean) {
+        remembered = remember
         delay(loginDelay)
         signedIn = true
     }
-    override suspend fun register(fields: Fields, password: String, remember: Boolean) {}
+    override suspend fun register(fields: Fields, password: String, remember: Boolean) { remembered = remember; signedIn = true }
     override suspend fun update(fields: Fields, password: String, replacement: String?) {}
     override suspend fun logout() = clear()
     override fun clear() { signedIn = false }
@@ -51,7 +54,7 @@ private class Fake : Repository, Reminders {
         if (denied) throw Problem(401)
         requested = group
         val lesson = Lesson(date, LocalTime(12, 0), LocalTime(13, 30), "", listOf(), "", "", null, "")
-        return Snapshot(listOf(lesson, lesson.copy(start = LocalTime(8, 30))), 1, "cached")
+        return Snapshot(listOf(lesson, lesson.copy(start = LocalTime(8, 30))), weekSaved, "cached")
     }
 }
 
@@ -70,6 +73,39 @@ class PlannerTest {
             }
         } finally {
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun loginAndRegistrationRememberByDefault() = runTest {
+        for (page in listOf(Screen.LOGIN, Screen.REGISTER)) {
+            val fake = Fake().apply { signedIn = false }
+            withPlanner(fake) { model ->
+                model.submit(page, Fields("test@example.org"), "test", "") {}
+                runCurrent()
+                assertTrue(fake.remembered)
+            }
+        }
+    }
+
+    @Test fun recentWeekIsNotRequestedAgainOnResume() = runTest {
+        val fake = Fake().apply { weekSaved = Clock.System.now().toEpochMilliseconds() }
+        withPlanner(fake) { model ->
+            model.refreshWeekIfNeeded()
+            runCurrent()
+            assertEquals(1, fake.calls)
+        }
+    }
+
+    @Test fun cachedWeekRefreshIsSilentAndDoesNotOverlap() = runTest {
+        val fake = Fake()
+        withPlanner(fake) { model ->
+            fake.weekDelay = 1000
+            model.refreshWeekIfNeeded()
+            model.refreshWeekIfNeeded()
+            runCurrent()
+            assertEquals(2, fake.calls)
+            assertFalse(model.state.value.busy)
+            assertNotNull(model.state.value.week)
         }
     }
 

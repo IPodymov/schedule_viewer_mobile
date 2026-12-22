@@ -30,6 +30,7 @@ class PlannerApp : Application() {
                         AndroidCache(androidContext())
                     )
                 }
+                single { BellStore(androidContext()) }
                 single<Reminders> { AlarmSettings(androidContext()) }
             })
         }

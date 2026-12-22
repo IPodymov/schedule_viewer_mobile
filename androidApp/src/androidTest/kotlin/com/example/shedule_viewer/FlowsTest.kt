@@ -21,8 +21,7 @@ class FlowsTest {
         var password = ""
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(), {}) { fields, value, _, remember ->
-                    assertEquals(true, remember)
+                AccountForm(Screen.LOGIN, UiState(), {}) { fields, value, _ ->
                     submitted = fields.email
                     password = value
                 }
@@ -31,7 +30,7 @@ class FlowsTest {
         val inputs = compose.onAllNodes(hasSetTextAction())
         inputs[0].performTextInput("test@example.org")
         inputs[1].performTextInput("test")
-        compose.onNodeWithText("Оставаться в аккаунте").performScrollTo().performClick()
+        compose.onNodeWithText("Оставаться в аккаунте").assertDoesNotExist()
         compose.onNodeWithContentDescription("Показать пароль").performClick()
         compose.onNodeWithContentDescription("Скрыть пароль").performClick()
         compose.onNodeWithContentDescription("Показать пароль").assertExists()
@@ -45,7 +44,7 @@ class FlowsTest {
     @Test fun incompleteRegistrationDoesNotSubmit() {
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.REGISTER, UiState(), {}) { _, _, _, _ -> error("Unexpected submission") }
+                AccountForm(Screen.REGISTER, UiState(), {}) { _, _, _ -> error("Unexpected submission") }
             }
         }
         compose.onNodeWithText("Создать аккаунт").performScrollTo().performClick()
@@ -70,7 +69,7 @@ class FlowsTest {
         var attempts = 0
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(error = 0), {}) { fields, password, _, _ ->
+                AccountForm(Screen.LOGIN, UiState(error = 0), {}) { fields, password, _ ->
                     assertEquals("test@example.org", fields.email)
                     assertEquals("test", password)
                     attempts++
@@ -90,7 +89,7 @@ class FlowsTest {
             PlannerTheme { Schedule(UiState(error = 0), {}, { retries++ }, {}, {}) }
         }
         compose.onNodeWithContentDescription("Следующая неделя").assertExists()
-        compose.onNodeWithText("Нет интернета").assertExists()
+        compose.onNodeWithText("Не удалось подключиться к серверу").assertExists()
         compose.onNodeWithText("Занятий нет").assertDoesNotExist()
         compose.onNodeWithText("Повторить").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, retries) }
@@ -126,7 +125,7 @@ class FlowsTest {
     @Test fun expiredSessionIsNotBadPassword() {
         compose.setContent {
             PlannerTheme {
-                AccountForm(Screen.LOGIN, UiState(error = 401, expired = true), {}) { _, _, _, _ -> }
+                AccountForm(Screen.LOGIN, UiState(error = 401, expired = true), {}) { _, _, _ -> }
             }
         }
         compose.onNodeWithText("Сессия истекла").assertExists()
@@ -140,6 +139,17 @@ class FlowsTest {
         compose.onNodeWithText("Нет данных на эту дату").assertExists()
         compose.onNodeWithText("К текущей неделе").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(state.clock.date, selected) }
+    }
+
+    @Test fun savedWeekDoesNotShowConnectionBanner() {
+        val clock = LocalDateTime(2026, 12, 14, 9, 20)
+        val lesson = Lesson(clock.date, LocalTime(9, 0), LocalTime(10, 30),
+            "Практика", listOf(), "", "", null, "")
+        val state = UiState(clock = clock, week = Snapshot(listOf(lesson), 1, "offline", 503))
+        compose.setContent { PlannerTheme { Schedule(state, {}, {}, {}, {}) } }
+        compose.onNodeWithText("Практика").assertExists()
+        compose.onNodeWithText("Офлайн-режим").assertDoesNotExist()
+        compose.onNodeWithText("Повторить загрузку").assertDoesNotExist()
     }
 
     @Test fun partialWeekDoesNotPromiseFreeDay() {

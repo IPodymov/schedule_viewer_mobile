@@ -21,8 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.shedule_viewer.monday
-import com.example.shedule_viewer.shift
+import com.example.shedule_viewer.presentation.BELL_SOURCE
+import kotlinx.datetime.DayOfWeek
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,12 +55,20 @@ fun LinkButton(url: String, label: Int) {
 private fun Story(item: Article, index: Int) {
     var failed by remember(item.image) { mutableStateOf(false) }
     if (!item.image.isNullOrBlank() && !failed) {
-        AsyncImage(item.image, null, Modifier.fillMaxWidth().aspectRatio(2.15f).clip(tile),
+        AsyncImage(
+            item.image, null, Modifier
+                .fillMaxWidth()
+                .aspectRatio(2.15f)
+                .clip(tile),
             contentScale = ContentScale.Crop, onError = { failed = true })
     } else {
         val colors = listOf(Mint, Color(0xFFE5EDFF), Color(0xFFFCE7DA), Color(0xFFEDE7FF))
-        Box(Modifier.fillMaxWidth().background(colors[index.coerceAtLeast(0) % colors.size], tile)
-            .height(164.dp), contentAlignment = Alignment.Center) { Ornament(color = Ink) }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(colors[index.coerceAtLeast(0) % colors.size], tile)
+                .height(164.dp), contentAlignment = Alignment.Center
+        ) { Ornament(color = Ink) }
     }
     Caption(item.displayDate())
     Text(item.title, style = MaterialTheme.typography.headlineSmall)
@@ -87,38 +95,72 @@ fun Feed(
             }
             state.newsError?.let { code ->
                 item {
-                    Column(Modifier.fillParentMaxHeight().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.Center) { ErrorPanel(code, NEWS, retry = refresh) }
+                    Column(
+                        Modifier
+                            .fillParentMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) { ErrorPanel(code, NEWS, retry = refresh) }
                 }
             }
             if (news != null) {
-                val failure = news.failure
-                if (failure != null && !state.newsLoading) item {
-                    ErrorPanel(failure, NEWS, compact = true, retry = refresh)
-                    Spacer(Modifier.height(inset))
-                }
                 if (news.data.isEmpty()) item {
-                    StatePanel(Icons.Outlined.Newspaper, "Пока нет новостей",
-                        "Новые объявления колледжа появятся здесь.", modifier = Modifier.fillParentMaxHeight(.85f))
+                    StatePanel(
+                        Icons.Outlined.Newspaper,
+                        "Пока нет новостей",
+                        "Новые объявления колледжа появятся здесь.",
+                        modifier = Modifier.fillParentMaxHeight(.85f)
+                    )
                 }
                 itemsIndexed(news.data) { index, story ->
                     if (index == 0) {
-                        Box(Modifier.fillMaxWidth().clip(tile).background(Pine).clickable { open(story) }) {
-                            Ornament(Modifier.align(Alignment.TopEnd).offset(14.dp, (-18).dp), Mint)
-                            Column(Modifier.padding(gutter), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(tile)
+                                .background(Pine)
+                                .clickable { open(story) }) {
+                            Ornament(Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(14.dp, (-18).dp), Mint)
+                            Column(
+                                Modifier.padding(gutter),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
                                 Badge(story.displayDate("d MMM"), Lime)
-                                Text(story.title, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                                Text(story.displayDate(), color = Mint, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    story.title,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    story.displayDate(),
+                                    color = Mint,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
                         }
                     } else {
-                        Row(Modifier.fillMaxWidth().clickable { open(story) }.padding(vertical = 24.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { open(story) }
+                                .padding(vertical = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
                                 Caption(story.displayDate())
                                 Text(story.title, style = MaterialTheme.typography.titleLarge)
-                                Text(story.text, color = Muted, style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(
+                                    story.text,
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
                             }
                             Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
                         }
@@ -140,9 +182,18 @@ private fun Settings(state: UiState, toggle: (Boolean) -> Unit) {
             if (it) toggle(true)
             else Toast.makeText(context, R.string.permission, Toast.LENGTH_LONG).show()
         }
-    Row(Modifier.fillMaxWidth().background(Mist, control).padding(inset, 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.settings), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Mist, control)
+            .padding(inset, 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            stringResource(R.string.settings),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium
+        )
         Switch(checked = state.alerts, enabled = !state.busy, onCheckedChange = {
             if (it && !allowed && Build.VERSION.SDK_INT >= 33) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -156,26 +207,41 @@ private fun Settings(state: UiState, toggle: (Boolean) -> Unit) {
 @Composable
 private fun Groups(state: UiState, model: PlannerModel, showSchedule: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(gutter)) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+    Column(Modifier
+        .fillMaxSize()
+        .padding(gutter)) {
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text("Номер группы") }, shape = control,
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent,
-                focusedContainerColor = Mist, unfocusedContainerColor = Mist))
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = Color.Transparent,
+                focusedContainerColor = Mist, unfocusedContainerColor = Mist
+            )
+        )
         Spacer(Modifier.height(gutter))
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             if (state.busy) items(7) {
-                Row(Modifier.fillMaxWidth().background(Mist, control).padding(gutter)) {
+                Row(Modifier
+                    .fillMaxWidth()
+                    .background(Mist, control)
+                    .padding(gutter)) {
                     Placeholder(.36f)
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.width(24.dp)) { Placeholder(1f) }
                 }
             }
-            state.error?.let { code -> item {
-                Column(Modifier.fillParentMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center) {
-                    ErrorPanel(code, GROUPS, retry = { model.refresh(GROUPS) })
+            state.error?.let { code ->
+                item {
+                    Column(
+                        Modifier
+                            .fillParentMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        ErrorPanel(code, GROUPS, retry = { model.refresh(GROUPS) })
+                    }
                 }
-            } }
+            }
             state.groups?.let { list ->
                 val filtered = list.filter { it.contains(query.trim(), ignoreCase = true) }
                 if (filtered.isEmpty()) item { Caption(stringResource(R.string.no_groups)) }
@@ -198,9 +264,14 @@ fun Secondary(
 ) {
     if (page == GROUPS) return Groups(state, model) { go(SCHEDULE) }
     if (page == MESSAGES) {
-        StatePanel(Icons.Outlined.Sms, stringResource(R.string.coming),
+        StatePanel(
+            Icons.Outlined.Sms, stringResource(R.string.coming),
             "Обмен сообщениями станет доступен в будущей версии.",
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter))
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(gutter)
+        )
         return
     }
     if (page == PROFILE && state.busy) {
@@ -208,14 +279,26 @@ fun Secondary(
             Skeleton(hero = true)
             repeat(2) {
                 Placeholder(.32f)
-                repeat(2) { Box(Modifier.background(Mist, control).fillMaxWidth().padding(gutter)) { Placeholder(.6f) } }
+                repeat(2) {
+                    Box(
+                        Modifier
+                            .background(Mist, control)
+                            .fillMaxWidth()
+                            .padding(gutter)
+                    ) { Placeholder(.6f) }
+                }
             }
         }
         return
     }
     if (page == PROFILE && state.error != null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter),
-            verticalArrangement = Arrangement.Center) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(gutter),
+            verticalArrangement = Arrangement.Center
+        ) {
             ErrorPanel(state.error, PROFILE, retry = { model.refresh(PROFILE) })
         }
         return
@@ -228,11 +311,14 @@ fun Secondary(
             .padding(gutter),
         verticalArrangement = Arrangement.spacedBy(inset)
     ) {
-        state.error?.let { ErrorPanel(it, page, compact = true) }
+        if (page != BELLS) state.error?.let { ErrorPanel(it, page, compact = true) }
         when (page) {
             LESSON -> state.lesson?.let { lesson ->
                 val number = state.plan.bells.indexOf(lesson.start to lesson.end) + 1
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
                     if (number > 0) Badge("$number пара", Mint, Green)
                     Caption(lesson.date.format("EEEE, d MMMM").replaceFirstChar { it.uppercase() })
                 }
@@ -249,30 +335,49 @@ fun Secondary(
                 MenuRow(Icons.Outlined.Schedule, stringResource(R.string.bells)) { go(BELLS) }
                 if (lesson.source.isNotBlank()) LinkButton(lesson.source, R.string.source)
             }
-            BELLS -> Bells(state)
+
+            BELLS -> Bells(state, model)
             ARTICLE -> state.article?.let { Story(it, state.news?.data?.indexOf(it) ?: 0) }
             PROFILE -> state.user?.let { user ->
-                Box(Modifier.fillMaxWidth().clip(tile).background(Pine)) {
-                    Ornament(Modifier.align(Alignment.BottomEnd).offset(14.dp, (-12).dp), Mint)
-                    Column(Modifier.padding(inset), verticalArrangement = Arrangement.spacedBy(gap)) {
-                        val role = stringResource(if (user.teacher) R.string.teacher else R.string.student)
+                Box(Modifier
+                    .fillMaxWidth()
+                    .clip(tile)
+                    .background(Pine)) {
+                    Ornament(Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(14.dp, (-12).dp), Mint)
+                    Column(
+                        Modifier.padding(inset),
+                        verticalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        val role =
+                            stringResource(if (user.teacher) R.string.teacher else R.string.student)
                         Badge(user.group.ifBlank { role }, Lime)
                         Spacer(Modifier.height(4.dp))
-                        Text("${user.first} ${user.last}", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "${user.first} ${user.last}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
                         Text(role, color = Mint, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                if (state.profileOffline) {
-                    TextButton(onClick = { model.refresh(PROFILE) }) { Text("Профиль офлайн · Обновить") }
-                }
                 Spacer(Modifier.height(4.dp))
                 Text("Учёба", style = MaterialTheme.typography.titleLarge)
-                if (user.teacher) MenuRow(Icons.Outlined.Person, "Выбор группы", state.filter) { go(GROUPS) }
+                if (user.teacher) MenuRow(Icons.Outlined.Person, "Выбор группы", state.filter) {
+                    go(
+                        GROUPS
+                    )
+                }
                 else MenuRow(Icons.Outlined.Person, "Моя группа", user.group)
                 MenuRow(Icons.Outlined.Schedule, stringResource(R.string.bells)) { go(BELLS) }
                 Spacer(Modifier.height(8.dp))
                 Text("Настройки", style = MaterialTheme.typography.titleLarge)
-                MenuRow(Icons.Outlined.Notifications, stringResource(R.string.settings)) { go(SETTINGS) }
+                MenuRow(Icons.Outlined.Notifications, stringResource(R.string.settings)) {
+                    go(
+                        SETTINGS
+                    )
+                }
                 MenuRow(Icons.Outlined.Sms, stringResource(R.string.about)) { go(ABOUT) }
                 MenuRow(Icons.Outlined.Edit, stringResource(R.string.edit)) { go(EDIT) }
                 Caption(user.email)
@@ -281,12 +386,21 @@ fun Secondary(
 
             SETTINGS -> Settings(state, model::toggle)
             ABOUT -> {
-                Column(Modifier.fillMaxWidth().padding(vertical = 56.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gutter)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 56.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(gutter)
+                ) {
                     Ornament()
-                    Text("Расписание занятий\nв колледже", style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center)
-                    Caption(state.user?.group?.takeIf { it.isNotBlank() } ?: stringResource(R.string.college))
+                    Text(
+                        "Расписание занятий\nв колледже",
+                        style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center
+                    )
+                    Caption(state.user?.group?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.college))
                 }
                 Caption(
                     stringResource(
@@ -309,44 +423,49 @@ private fun NewsPreview() {
 }
 
 @Composable
-private fun Bells(state: UiState) {
-    val monday = state.day.monday()
-    val days = state.week?.data.orEmpty().groupBy { it.date }.toSortedMap()
-    val slots = days.mapValues { (_, list) -> list.map { it.start to it.end }.distinct() }
-    Heading("${monday.format("d MMM")} – ${monday.shift(6).format("d MMM yyyy")}")
-    if (state.busy) {
-        Skeleton()
-        return
+private fun Bells(state: UiState, model: PlannerModel) {
+    val schedule by model.bells.collectAsState()
+    val day = state.day.dayOfWeek
+    var selected by rememberSaveable(day) { mutableStateOf(day) }
+    val rows = schedule.forDay(selected)
+    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+        FilterChip(
+            selected = selected != DayOfWeek.WEDNESDAY && selected != DayOfWeek.SUNDAY,
+            onClick = { selected = DayOfWeek.MONDAY },
+            label = { Text("Пн, Вт, Чт, Пт, Сб") }
+        )
+        FilterChip(
+            selected = selected == DayOfWeek.WEDNESDAY,
+            onClick = { selected = DayOfWeek.WEDNESDAY },
+            label = { Text("Среда") }
+        )
     }
-    if (slots.isEmpty()) {
-        Caption("Нет данных о звонках за выбранную неделю")
-        return
-    }
-    val selected = slots[state.day].orEmpty()
-    val others = slots.filterKeys { it != state.day }
-    val common = others.values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
-    val names = others.filterValues { it == common }.keys.joinToString(", ") { it.format("EE") }
-    Row(Modifier.fillMaxWidth().padding(horizontal = gap)) {
-        Caption("Пара")
-        Text(names, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center)
-        Text(state.day.format("EE, d MMM"), Modifier.weight(1f), color = Green, textAlign = TextAlign.Center)
-    }
-    repeat(maxOf(common.size, selected.size)) { i ->
-        val slot = selected.getOrNull(i)
-        val other = common.getOrNull(i)
-        Row(Modifier.fillMaxWidth().background(Mist, control).padding(gap),
-            verticalAlignment = Alignment.CenterVertically) {
-            Heading(" ${i + 1} ")
-            Text(other?.let { "${it.first} – ${it.second}" } ?: "—", Modifier.weight(1f),
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-            Text(slot?.let { "${it.first} – ${it.second}" } ?: "—",
-                Modifier.weight(1f).background(if (slot != null && slot != other) Mint else Mist, control)
-                    .padding(vertical = gap), color = Green, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelLarge)
+    if (rows.isEmpty()) Caption("Для воскресенья колледж не опубликовал расписание звонков.")
+    rows.forEach { row ->
+        if (row.number != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Mist, control)
+                    .padding(inset),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Heading(row.title)
+                Text(row.times, style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Mint, control)
+                    .padding(inset),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Heading(row.title)
+                Text(row.times, color = Pine, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
-    if (selected.zipWithNext().any { (a, b) -> a.second > b.first }) {
-        Caption("Время некоторых пар пересекается. Уточните расписание у куратора.")
-    }
-    Caption("Показано время занятий из загруженного расписания.")
+    LinkButton(BELL_SOURCE, R.string.source)
 }
