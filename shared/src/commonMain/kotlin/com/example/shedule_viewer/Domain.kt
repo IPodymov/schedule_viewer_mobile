@@ -91,15 +91,17 @@ class LoadWeek(private val repository: Repository) {
 
     suspend fun personal(day: LocalDate) = repository.week(day, null).sorted()
 
-    suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?) =
-        repository.week(
-            day,
-            if (user.canFilterGroups) {
-                filter?.takeIf { it.isNotBlank() } ?: user.group.takeIf { it.isNotBlank() } ?: "123-45"
-            } else {
-                user.group.takeIf { it.isNotBlank() }
-            }
-        ).sorted()
+    suspend operator fun invoke(user: Profile, day: LocalDate, filter: String?): Snapshot<List<Lesson>> {
+        val group = if (user.canFilterGroups) {
+            filter?.takeIf { it.isNotBlank() }
+                ?: user.group.takeIf { it.isNotBlank() }
+                ?: repository.groups().firstOrNull()?.group.orEmpty()
+        } else {
+            user.group.takeIf { it.isNotBlank() }
+                ?: repository.groups().firstOrNull()?.group?.takeIf { it.isNotBlank() }
+        }
+        return repository.week(day, group).sorted()
+    }
 }
 
 class DayPlan(lessons: List<Lesson>, date: LocalDate) {

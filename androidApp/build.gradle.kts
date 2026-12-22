@@ -52,8 +52,8 @@ android {
         applicationId = "com.example.shedule_viewer"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 10
-        versionName = "1.4.3"
+        versionCode = 11
+        versionName = "1.4.4"
     }
     packaging {
         resources {

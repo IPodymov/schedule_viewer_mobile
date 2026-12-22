@@ -149,7 +149,8 @@ class PlannerModel(
         }
         val alerts = async { reminders.enabled() }
         val profile = authenticated ?: repo.profile().data
-        val defaultGroup = profile.group.takeIf { it.isNotBlank() } ?: "123-45"
+        val defaultGroup = profile.group.takeIf { it.isNotBlank() }
+            ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull().orEmpty()
         val enabled = alerts.await()
         mutable.update {
             it.copy(
@@ -202,7 +203,8 @@ class PlannerModel(
     private suspend fun fetchWeek() {
         val initial = current
         val user = initial.user ?: return
-        val group = initial.filter ?: user.group.takeIf { it.isNotBlank() } ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull() ?: "123-45"
+        val group = initial.filter ?: user.group.takeIf { it.isNotBlank() }
+            ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull().orEmpty()
         if (initial.week == null) previewWeek(initial.day, group)
         publishWeek(initial, load(user, initial.day, group))
     }
