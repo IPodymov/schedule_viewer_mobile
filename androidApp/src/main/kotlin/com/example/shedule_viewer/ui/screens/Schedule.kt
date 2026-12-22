@@ -50,7 +50,7 @@ private fun LessonDots(lessons: List<Lesson>, selected: Boolean) {
         .semantics {
             if (label != null) contentDescription = label
         }) {
-        if (count == 0) return@Canvas
+        if (count == 0 || size.width <= 0f) return@Canvas
         val step = minOf(8.dp.toPx(), size.width / count)
         val radius = minOf(size.height / 2, step * 0.34f)
         val start = center.x - step * (count - 1) / 2
