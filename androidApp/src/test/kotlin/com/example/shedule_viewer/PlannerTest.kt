@@ -13,6 +13,7 @@ import kotlin.time.Clock
 private class Fake : Repository, Reminders {
     override var signedIn = true
     var teacher = false
+    private val user get() = Profile("", "", "", "", "", teacher)
     var calls = 0
     var requested: String? = null
     var denied = false
@@ -25,20 +26,22 @@ private class Fake : Repository, Reminders {
     override fun cachedWeek(date: LocalDate, group: String?) = savedWeek
     override suspend fun enabled() = false
     override suspend fun apply(enabled: Boolean, week: List<Lesson>, monday: LocalDate) {}
-    override suspend fun login(email: String, password: String, remember: Boolean) {
+    override suspend fun login(email: String, password: String, remember: Boolean): Profile {
         remembered = remember
         delay(loginDelay)
         signedIn = true
+        return user
     }
-    override suspend fun register(fields: Fields, password: String, remember: Boolean) { remembered = remember; signedIn = true }
-    override suspend fun update(fields: Fields, password: String, replacement: String?) {}
+    override suspend fun register(fields: Fields, password: String, remember: Boolean): Profile =
+        login(fields.email, password, remember)
+    override suspend fun update(fields: Fields, password: String, replacement: String?) = user
     override suspend fun logout() = clear()
     override fun clear() { signedIn = false }
     override suspend fun profile(): Snapshot<Profile> {
         delay(profileDelay)
-        return Snapshot(Profile("", "", "", "", "", teacher), 1, "fresh")
+        return Snapshot(user, 1, "fresh")
     }
-    override suspend fun groups() = emptyList<String>()
+    override suspend fun groups() = emptyList<GroupOption>()
     var newsCalls = 0
     var newsDelay = 0L
     var savedNews: Snapshot<List<Article>>? = null
@@ -145,12 +148,12 @@ class PlannerTest {
     }
 
     @Test fun newsTimeoutDoesNotInterruptScheduleAndCanBeRetried() = runTest {
-        val fake = Fake().apply { newsDelay = 20_000 }
+        val fake = Fake().apply { newsDelay = 40_000 }
         withPlanner(fake) { model ->
-            advanceTimeBy(10_000)
+            advanceTimeBy(35_000)
             runCurrent()
             assertFalse(model.state.value.newsLoading)
-            assertEquals(0, model.state.value.newsError)
+            assertEquals(408, model.state.value.newsError)
             assertNull(model.state.value.error)
             assertNotNull(model.state.value.week)
             fake.newsDelay = 0
@@ -162,9 +165,9 @@ class PlannerTest {
     }
 
     @Test fun profileTimeoutRetriesExistingSession() = runTest {
-        val fake = Fake().apply { profileDelay = 15_000 }
+        val fake = Fake().apply { profileDelay = 40_000 }
         withPlanner(fake) { model ->
-            advanceTimeBy(10_001)
+            advanceTimeBy(35_001)
             assertTrue(model.state.value.retrySession)
             assertNull(model.state.value.user)
             fake.profileDelay = 0
@@ -179,21 +182,21 @@ class PlannerTest {
     @Test fun failedLoginDoesNotOfferSessionRestore() = runTest {
         val fake = Fake().apply {
             signedIn = false
-            loginDelay = 15_000
+            loginDelay = 40_000
         }
         withPlanner(fake) { model ->
             model.submit(Screen.LOGIN, Fields("test@example.org"), "test", "") {}
-            advanceTimeBy(10_001)
+            advanceTimeBy(35_001)
             assertEquals(408, model.state.value.error)
             assertFalse(model.state.value.retrySession)
         }
     }
 
-    @Test fun loginLoadsProfileAndWeekInParallel() = runTest {
+    @Test fun loginUsesReturnedProfileWithoutExtraRequest() = runTest {
         val fake = Fake().apply {
             signedIn = false
             loginDelay = 3_000
-            profileDelay = 6_000
+            profileDelay = 40_000
             weekDelay = 6_000
         }
         withPlanner(fake) { model ->
@@ -211,11 +214,11 @@ class PlannerTest {
         val fake = Fake().apply {
             signedIn = false
             loginDelay = 6_000
-            weekDelay = 8_000
+            weekDelay = 32_000
         }
         withPlanner(fake) { model ->
             model.submit(Screen.LOGIN, Fields("test@example.org"), "test", "") {}
-            advanceTimeBy(10_000)
+            advanceTimeBy(35_000)
             assertTrue(model.state.value.busy)
             runCurrent()
             assertFalse(model.state.value.busy)

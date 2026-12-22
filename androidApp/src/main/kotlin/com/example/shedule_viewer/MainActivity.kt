@@ -250,7 +250,7 @@ private fun Root(
                             Text(stringResource(if (state.retrySession) R.string.profile else page.label),
                                 Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
                             if (page == SCHEDULE) {
-                                val teacher = state.user?.teacher == true
+                                val teacher = state.user?.canFilterGroups == true
                                 val group = state.filter ?: state.user?.group?.takeIf { !teacher && it.isNotBlank() }
                                 Box(Modifier.widthIn(max = 140.dp).then(
                                     if (teacher) Modifier.clickable { go(GROUPS) } else Modifier

@@ -243,13 +243,14 @@ private fun Groups(state: UiState, model: PlannerModel, showSchedule: () -> Unit
                 }
             }
             state.groups?.let { list ->
-                val filtered = list.filter { it.contains(query.trim(), ignoreCase = true) }
+                val filtered = list.filter { it.group.contains(query.trim(), ignoreCase = true) }
                 if (filtered.isEmpty()) item { Caption(stringResource(R.string.no_groups)) }
-                val options = if (query.isBlank()) listOf<String?>(null) + filtered else filtered
+                val options = if (query.isBlank()) listOf<com.example.shedule_viewer.GroupOption?>(null) + filtered else filtered
                 items(options) { group ->
-                    MenuRow(Icons.Outlined.Person, group ?: stringResource(R.string.all)) {
+                    MenuRow(Icons.Outlined.Person, group?.group ?: stringResource(R.string.all),
+                        group?.suggestedDate?.format("d MMM yyyy")) {
                         showSchedule()
-                        model.date(state.day, group)
+                        model.date(group?.suggestedDate ?: state.day, group?.group)
                     }
                 }
             }
@@ -324,7 +325,7 @@ fun Secondary(
                 }
                 Text(lesson.subject, style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(gap))
-                MenuRow(Icons.Outlined.Schedule, "Время", "${lesson.start} – ${lesson.end}")
+                MenuRow(Icons.Outlined.Schedule, "Время", lesson.timeLabel)
                 MenuRow(Icons.Outlined.LocationOn, "Аудитория", lesson.room.ifBlank { "—" })
                 MenuRow(Icons.Outlined.Person, "Группа", lesson.group)
                 lesson.subgroup?.let { Caption(stringResource(R.string.subgroup, it)) }
@@ -351,7 +352,7 @@ fun Secondary(
                         verticalArrangement = Arrangement.spacedBy(gap)
                     ) {
                         val role =
-                            stringResource(if (user.teacher) R.string.teacher else R.string.student)
+                            if (user.admin) "Администратор" else stringResource(if (user.teacher) R.string.teacher else R.string.student)
                         Badge(user.group.ifBlank { role }, Lime)
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -364,7 +365,7 @@ fun Secondary(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text("Учёба", style = MaterialTheme.typography.titleLarge)
-                if (user.teacher) MenuRow(Icons.Outlined.Person, "Выбор группы", state.filter) {
+                if (user.canFilterGroups) MenuRow(Icons.Outlined.Person, "Выбор группы", state.filter) {
                     go(
                         GROUPS
                     )

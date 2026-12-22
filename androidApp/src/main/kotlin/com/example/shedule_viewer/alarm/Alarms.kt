@@ -56,7 +56,7 @@ class AlarmSettings(private val context: Context) : Reminders {
             }
             if (enabled) {
                 for (lesson in week.distinctBy { it.begins }) {
-                    val time = lesson.begins
+                    val time = lesson.begins ?: continue
                     if (time <= now) continue
                     manager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,

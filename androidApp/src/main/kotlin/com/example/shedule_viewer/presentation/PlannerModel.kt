@@ -51,7 +51,7 @@ data class UiState(
     val news: Snapshot<List<Article>>? = null,
     val newsLoading: Boolean = false,
     val newsError: Int? = null,
-    val groups: List<String>? = null,
+    val groups: List<GroupOption>? = null,
     val lesson: Lesson? = null,
     val article: Article? = null,
     val alerts: Boolean = false
@@ -96,7 +96,7 @@ class PlannerModel(
         task = viewModelScope.launch(io) {
             try {
                 if (timed) {
-                    withTimeoutOrNull(10_000) {
+                    withTimeoutOrNull(35_000) {
                         previous?.join()
                         work()
                     } ?: throw Problem(408)
@@ -136,7 +136,7 @@ class PlannerModel(
         }
     }
 
-    private suspend fun account() = coroutineScope {
+    private suspend fun account(authenticated: Profile? = null) = coroutineScope {
         val initial = current
         // Both roles request their own schedule without a group on sign-in.
         val week = async {
@@ -149,11 +149,11 @@ class PlannerModel(
             }
         }
         val alerts = async { reminders.enabled() }
-        val profile = repo.profile()
+        val profile = authenticated ?: repo.profile().data
         val enabled = alerts.await()
         mutable.update {
             it.copy(
-                user = profile.data, restoring = false, alerts = enabled
+                user = profile, restoring = false, alerts = enabled
             )
         }
         if (!week.isCompleted) previewWeek(initial.day, null)
@@ -169,39 +169,23 @@ class PlannerModel(
         done: () -> Unit
     ) {
         runTask(timed = page != Screen.EDIT, loadsWeek = page != Screen.EDIT) {
-            when (page) {
+            val profile = when (page) {
                 Screen.REGISTER -> repo.register(fields, password, remember = true)
                 Screen.LOGIN -> repo.login(fields.email, password, remember = true)
                 Screen.EDIT -> {
-                    repo.update(fields, password, replacement.ifEmpty { null })
+                    val updated = repo.update(fields, password, replacement.ifEmpty { null })
                     if (!repo.signedIn) {
                         reset()
                         return@runTask
                     }
-                    val updatedProfile = try {
-                        repo.profile().data
-                    } catch (error: Problem) {
-                        if (error.status == 401) throw error
-                        null
-                    }
-                    mutable.update { state ->
-                        state.copy(
-                            user = updatedProfile ?: state.user?.copy(
-                                email = fields.email.trim().lowercase()
-                                    .ifEmpty { state.user.email },
-                                first = fields.first.trim().ifEmpty { state.user.first },
-                                last = fields.last.trim().ifEmpty { state.user.last },
-                                middle = fields.middle.trim().ifEmpty { state.user.middle }
-                            )
-                        )
-                    }
+                    mutable.update { it.copy(user = updated) }
                     withContext(Dispatchers.Main) { done() }
                     return@runTask
                 }
 
                 else -> return@runTask
             }
-            account()
+            account(profile)
         }
     }
 
@@ -218,7 +202,7 @@ class PlannerModel(
     private suspend fun fetchWeek() {
         val initial = current
         val user = initial.user ?: return
-        if (initial.week == null) previewWeek(initial.day, initial.filter.takeIf { user.teacher })
+        if (initial.week == null) previewWeek(initial.day, initial.filter.takeIf { user.canFilterGroups })
         publishWeek(initial, load(user, initial.day, initial.filter))
     }
 
@@ -258,9 +242,9 @@ class PlannerModel(
                         if (!force && cached.isRecent()) return@launch
                     }
                 }
-                val result = withTimeoutOrNull(10_000) {
+                val result = withTimeoutOrNull(35_000) {
                     withContext(io) { repo.news() }
-                } ?: throw Problem(0)
+                } ?: throw Problem(408)
                 mutable.update { it.copy(news = result) }
             } catch (e: CancellationException) {
                 throw e

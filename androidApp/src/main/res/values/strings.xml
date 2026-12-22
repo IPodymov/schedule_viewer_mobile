@@ -49,7 +49,7 @@
     <string name="save">Сохранить</string>
     <string name="create">Создать аккаунт</string>
     <string name="back">Назад</string>
-    <string name="remember_hint">Для автоматического входа приложение сохранит почту и пароль на этом устройстве в зашифрованном виде.</string>
+    <string name="remember_hint">Вход сохраняется на этом устройстве до 30 дней. Пароль не сохраняется.</string>
     <string name="choose_date">Выбрать дату</string>
     <string name="previous_month">Предыдущий месяц</string>
     <string name="next_month">Следующий месяц</string>

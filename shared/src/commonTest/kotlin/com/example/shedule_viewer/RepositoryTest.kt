@@ -10,9 +10,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-private class Memory : Session, Cache {
+internal class Memory : Session, Cache {
     override var token: String? = null
-    override var savedLogin: String? = null
+    override var refreshToken: String? = null
+    override fun replace(token: String?, refreshToken: String?) {
+        this.token = token
+        this.refreshToken = refreshToken
+    }
     val entries = mutableMapOf<String, Entry>()
     override fun get(key: String) = entries[key]
     override fun put(key: String, entry: Entry) { entries[key] = entry }
@@ -21,6 +25,12 @@ private class Memory : Session, Cache {
 
 class RepositoryTest {
     private val store = Memory()
+    private val profile = """{"email":"student@example.org","first_name":"Иван","last_name":"Иванов",
+        "middle_name":"","group_number":"123-45","role":"student"}"""
+    private fun cookies(index: Int) = headersOf(HttpHeaders.SetCookie, listOf(
+        "schedule_session=token$index; Path=/api; HttpOnly",
+        "schedule_refresh=refresh$index; Path=/api/auth; HttpOnly"
+    ))
     private val monday = LocalDate(2026, 12, 14)
 
     @Test fun loginCookieAndUnauthorized() = runTest {
@@ -28,7 +38,7 @@ class RepositoryTest {
             when (request.url.encodedPath) {
                 "/api/auth/login" -> {
                     assertEquals(HttpMethod.Post, request.method)
-                    respond("", HttpStatusCode.NoContent,
+                    respond(profile, HttpStatusCode.OK,
                         headersOf(HttpHeaders.SetCookie, "schedule_session=test; Path=/api; HttpOnly"))
                 }
                 else -> {
@@ -38,26 +48,37 @@ class RepositoryTest {
             }
         }
         val repo = RemoteRepository(ScheduleApi(engine, store), store)
-        repo.login("student@example.org", "test")
+        repo.login("student@example.org", "test", remember = false)
         assertTrue(repo.signedIn)
         assertEquals(401, assertFailsWith<Problem> { repo.profile() }.status)
         assertFalse(repo.signedIn)
     }
 
     @Test fun rememberedLoginRenewsOnceAfterRestartAndLogoutClearsSecrets() = runTest {
-        var logins = 0
+        var renewals = 0
         fun repository() = RemoteRepository(ScheduleApi(MockEngine { request ->
-            when {
-                request.url.encodedPath == "/api/auth/login" -> {
-                    assertNull(request.headers[HttpHeaders.Cookie])
-                    logins++
-                    respond("", HttpStatusCode.NoContent,
-                        headersOf(HttpHeaders.SetCookie, "schedule_session=token$logins; Path=/api"))
+            val cookie = request.headers[HttpHeaders.Cookie]
+            when (request.url.encodedPath) {
+                "/api/auth/login" -> {
+                    assertNull(cookie)
+                    val body = json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    assertEquals(JsonPrimitive(true), body["remember_me"])
+                    respond(profile, headers = cookies(1))
                 }
-                request.url.encodedPath == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)
-                request.headers[HttpHeaders.Cookie] == "schedule_session=token2" ->
+                "/api/auth/refresh" -> {
+                    assertEquals(HttpMethod.Post, request.method)
+                    assertEquals("schedule_refresh=refresh1", cookie)
+                    renewals++
+                    respond("", HttpStatusCode.NoContent, cookies(2))
+                }
+                "/api/auth/logout" -> {
+                    assertEquals("schedule_session=token2; schedule_refresh=refresh2", cookie)
+                    respond("", HttpStatusCode.NoContent)
+                }
+                else -> if (cookie == "schedule_session=token2") {
                     respond("""{"days":[],"freshness":"fresh"}""")
-                else -> {
+                } else {
+                    assertEquals("schedule_session=token1", cookie)
                     delay(10)
                     respond("", HttpStatusCode.Unauthorized)
                 }
@@ -69,26 +90,26 @@ class RepositoryTest {
         val second = async { restored.week(monday.shift(7), null) }
         assertEquals("fresh", first.await().freshness)
         assertEquals("fresh", second.await().freshness)
-        assertEquals(2, logins)
+        assertEquals(1, renewals)
         restored.logout()
-        assertNull(store.savedLogin)
+        assertNull(store.refreshToken)
         assertFalse(repository().signedIn)
     }
 
     @Test fun offlineLogoutCannotRestoreAccount() = runTest {
         store.token = "session"
-        store.savedLogin = "saved"
+        store.refreshToken = "saved"
         store.put("profile", Entry("profile", 1))
         val repo = RemoteRepository(ScheduleApi(MockEngine { error("Offline") }, store), store)
         assertFailsWith<Problem> { repo.logout() }
         assertFalse(repo.signedIn)
-        assertNull(store.savedLogin)
+        assertNull(store.refreshToken)
         assertNull(store.get("profile"))
     }
 
-    @Test fun rejectedSavedPasswordDoesNotLoop() = runTest {
+    @Test fun rejectedRefreshDoesNotLoop() = runTest {
         store.token = "expired"
-        store.savedLogin = """{"email":"student@example.org","password":"old"}"""
+        store.refreshToken = "expired-refresh"
         var requests = 0
         val repo = RemoteRepository(ScheduleApi(MockEngine {
             requests++
@@ -97,6 +118,74 @@ class RepositoryTest {
         assertEquals(401, assertFailsWith<Problem> { repo.profile() }.status)
         assertEquals(2, requests)
         assertFalse(repo.signedIn)
+    }
+
+    @Test fun registrationUsesReturnedProfileAndPasswordChangeEndsSession() = runTest {
+        val repo = RemoteRepository(ScheduleApi(MockEngine { request ->
+            val body = json.parseToJsonElement((request.body as TextContent).text).jsonObject
+            when (request.url.encodedPath) {
+                "/api/auth/register" -> {
+                    assertEquals(JsonPrimitive(true), body["remember_me"])
+                    respond(profile, HttpStatusCode.Created, cookies(1))
+                }
+                "/api/profile" -> {
+                    assertEquals(HttpMethod.Patch, request.method)
+                    respond(profile)
+                }
+                else -> error("Unexpected request")
+            }
+        }, store), store)
+        val user = repo.register(Fields("student@example.org", group = "123-45"), "password1234")
+        assertEquals("Иван", user.first)
+        assertNotNull(store.get("profile"))
+        repo.update(Fields(""), "password1234", "newpassword12")
+        assertFalse(repo.signedIn)
+        assertNull(store.get("profile"))
+    }
+
+    @Test fun transientRefreshFailureKeepsSessionAndSavedWeek() = runTest {
+        store.replace("expired", "valid")
+        store.put("week/$monday/", Entry("""{"freshness":"cached","days":[]}""", 1))
+        val repo = RemoteRepository(ScheduleApi(MockEngine {
+            respond("", if (it.url.encodedPath == "/api/auth/refresh") HttpStatusCode.ServiceUnavailable
+                else HttpStatusCode.Unauthorized)
+        }, store), store)
+        assertEquals(503, repo.week(monday, null).failure)
+        assertEquals("valid", store.refreshToken)
+    }
+
+    @Test fun conditionalNewsSurviveColdStartAndNotModified() = runTest {
+        var calls = 0
+        val repo = RemoteRepository(ScheduleApi(MockEngine { request ->
+            assertNull(request.headers[HttpHeaders.Cookie])
+            when (++calls) {
+                1 -> respond("", HttpStatusCode.ServiceUnavailable)
+                2 -> respond("""{"items":[]}""", headers = headersOf(HttpHeaders.ETag, "W/\"one\""))
+                else -> {
+                    assertEquals("\"one\"", request.headers[HttpHeaders.IfNoneMatch])
+                    respond("", HttpStatusCode.NotModified)
+                }
+            }
+        }, store), store)
+        assertEquals(repo.news().data, repo.news().data)
+        assertEquals(3, calls)
+    }
+
+    @Test fun missingTimeAndRoomDoNotDiscardTheWeek() = runTest {
+        val repo = RemoteRepository(ScheduleApi(MockEngine {
+            respond("""{"days":[{"date":"$monday","lessons":[
+                {"date":"$monday","start":null,"end":null,"room":null,"teachers":[],
+                "group":"123-45","subject":"Практика","subgroup":null,"source_url":""},
+                {"date":"$monday","start":"9:00:00","end":"10:30","room":"1","teachers":[],
+                "group":"123-45","subject":"Лекция","subgroup":null,"source_url":""}
+            ]}],"freshness":"fresh"}""")
+        }, store), store)
+        val result = LoadWeek(repo).personal(monday).data
+        assertEquals(2, result.size)
+        assertEquals("09:00 – 10:30", result.first().timeLabel)
+        assertNull(result.last().begins)
+        assertEquals("", result.last().room)
+        assertEquals(1, DayPlan(result, monday).bells.size)
     }
 
     @Test fun offlineCacheIsScopedToWeekAndGroup() = runTest {
@@ -189,5 +278,19 @@ class RepositoryTest {
 
         val profile = repo.profile().data
         assertEquals("Сергеевич", profile.middle)
+    }
+
+    @Test fun adminRoleCanFilterGroups() {
+        val adminProfileJson = """{
+            "email": "admin@example.org",
+            "first_name": "Админ",
+            "last_name": "Админов",
+            "middle_name": "",
+            "group_number": "123-45",
+            "role": "admin"
+        }"""
+        val profile = json.decodeFromString<ProfileDto>(adminProfileJson).domain()
+        assertTrue(profile.admin)
+        assertTrue(profile.canFilterGroups)
     }
 }

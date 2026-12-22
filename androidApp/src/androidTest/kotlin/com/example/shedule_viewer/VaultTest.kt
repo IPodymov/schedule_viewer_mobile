@@ -7,23 +7,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VaultTest {
-    @Test fun rememberedLoginSurvivesReopeningAndIsBoundToItsStorageKey() {
+    @Test fun cookiesSurviveReopeningAndLegacyPasswordIsRemoved() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "vault_test"
         val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
         try {
+            prefs.edit().putString("login", "legacy").commit()
             val vault = Vault(context, name)
-            vault.token = "cookie"
-            vault.savedLogin = "test credentials"
-            val encoded = requireNotNull(prefs.getString("login", null))
-            assertNotEquals("test credentials", encoded)
+            assertFalse(prefs.contains("login"))
+            vault.replace("cookie", "refresh token")
+            val encoded = requireNotNull(prefs.getString("refresh", null))
+            assertNotEquals("refresh token", encoded)
             val reopened = Vault(context, name)
             assertEquals("cookie", reopened.token)
-            assertEquals("test credentials", reopened.savedLogin)
+            assertEquals("refresh token", reopened.refreshToken)
             prefs.edit().putString("session", encoded).commit()
             assertNull(reopened.token)
-            reopened.savedLogin = null
-            assertFalse(prefs.contains("login"))
+            reopened.replace(null, null)
+            assertFalse(prefs.contains("refresh"))
+            assertFalse(prefs.contains("session"))
         } finally {
             context.deleteSharedPreferences(name)
         }

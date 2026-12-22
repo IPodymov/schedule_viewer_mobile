@@ -156,7 +156,7 @@ fun LessonTile(lesson: Lesson, active: Boolean, showGroup: Boolean, click: () ->
                     horizontalArrangement = Arrangement.spacedBy(inset)
                 ) {
                     Text(
-                        "${lesson.start} – ${lesson.end}",
+                        lesson.timeLabel,
                         style = MaterialTheme.typography.labelLarge
                     )
                     if (active) Badge(stringResource(R.string.now), Lime)
@@ -235,11 +235,11 @@ fun Schedule(
         }
     }
     val complete =
-        day == today && !warning && classes.isNotEmpty() && classes.all { it.end <= state.clock.time }
+        day == today && !warning && classes.isNotEmpty() && classes.all { it.finished(state.clock.time) }
     var expanded by remember(day) { mutableStateOf(false) }
-    val next = classes.firstOrNull { it.start > state.clock.time }
+    val next = classes.firstOrNull { it.start?.let { start -> start > state.clock.time } == true }
     val pause =
-        day == today && !warning && next != null && classes.any { it.end <= state.clock.time } &&
+        day == today && !warning && next != null && classes.any { it.finished(state.clock.time) } &&
                 classes.none { it.current(state.clock) }
     PullToRefreshBox(isRefreshing = state.busy, onRefresh = refresh, indicator = {}) {
         LazyColumn(
@@ -272,7 +272,7 @@ fun Schedule(
                         when (failure) {
                             400 -> UnavailableDate { select(today) }
                             403 -> {
-                                val teacher = state.user?.teacher == true
+                                val teacher = state.user?.canFilterGroups == true
                                 StatePanel(
                                     Icons.Outlined.Lock,
                                     "Группа недоступна",
@@ -356,7 +356,7 @@ fun Schedule(
             }
             if (pause && next != null) item {
                 val minutes =
-                    (next.start.toSecondOfDay() - state.clock.time.toSecondOfDay() + 59) / 60
+                    (requireNotNull(next.start).toSecondOfDay() - state.clock.time.toSecondOfDay() + 59) / 60
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -375,14 +375,14 @@ fun Schedule(
             }
             if (!complete || expanded) {
                 val ordered =
-                    if (pause) classes.sortedBy { it.end <= state.clock.time } else classes
-                val finished = ordered.indexOfFirst { it.end <= state.clock.time }
+                    if (pause) classes.sortedBy { it.finished(state.clock.time) } else classes
+                val finished = ordered.indexOfFirst { it.finished(state.clock.time) }
                 itemsIndexed(ordered) { index, lesson ->
                     if (pause && index == finished) Heading("Завершённые занятия")
                     LessonTile(
                         lesson,
                         lesson.current(state.clock),
-                        state.user?.teacher == true
+                        state.user?.canFilterGroups == true
                     ) { open(lesson) }
                 }
             }

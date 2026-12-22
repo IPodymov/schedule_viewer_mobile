@@ -95,13 +95,14 @@ class FlowsTest {
         compose.runOnIdle { assertEquals(1, retries) }
     }
 
-    @Test fun offlineNewsKeepsStoriesAndOneRetry() {
+    @Test fun offlineNewsKeepsStoriesAndSupportsPullToRefresh() {
         val story = Article("Открытая лекция", "12.12.2026", null, "Анонс", "")
         val state = UiState(news = Snapshot(listOf(story), 1, "offline", 503))
         var retries = 0
         compose.setContent { PlannerTheme { Feed(state, { retries++ }, {}) } }
         compose.onNodeWithText(story.title).assertExists()
-        compose.onNodeWithText("Повторить").performClick()
+        compose.onNodeWithText("Повторить").assertDoesNotExist()
+        compose.onRoot().performTouchInput { swipeDown() }
         compose.runOnIdle { assertEquals(1, retries) }
     }
 
@@ -139,6 +140,16 @@ class FlowsTest {
         compose.onNodeWithText("Нет данных на эту дату").assertExists()
         compose.onNodeWithText("К текущей неделе").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(state.clock.date, selected) }
+    }
+
+    @Test fun untimedLessonStaysVisibleWithoutInventedTimes() {
+        val day = LocalDate(2026, 12, 14)
+        val lesson = Lesson(day, null, null, "Практика", emptyList(), "", "", null, "")
+        val state = UiState(day = day, week = Snapshot(listOf(lesson), 1, "fresh"))
+        compose.setContent { PlannerTheme { Schedule(state, {}, {}, {}, {}) } }
+        compose.onNodeWithText("Практика").assertExists()
+        compose.onNodeWithText("Время не указано").assertExists()
+        compose.onNodeWithText("Сейчас").assertDoesNotExist()
     }
 
     @Test fun savedWeekDoesNotShowConnectionBanner() {

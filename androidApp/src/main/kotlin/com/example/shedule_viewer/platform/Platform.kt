@@ -54,13 +54,20 @@ internal class Vault(context: Context, storage: String = "private") : Session {
                 )
             }.generateKey()
         }
-    override var token: String?
-        get() = read("session")
-        set(value) = write("session", value)
+    init {
+        // Versions through 1.4.0 stored an encrypted password for re-login.
+        if (prefs.contains("login")) check(prefs.edit().remove("login").commit())
+    }
 
-    override var savedLogin: String?
-        get() = read("login")
-        set(value) = write("login", value)
+    override val token get() = read("session")
+    override val refreshToken get() = read("refresh")
+
+    override fun replace(token: String?, refreshToken: String?) {
+        check(prefs.edit()
+            .putString("session", encrypt("session", token))
+            .putString("refresh", encrypt("refresh", refreshToken))
+            .commit())
+    }
 
     // Preserve compatibility with cookies encrypted without associated data.
     private fun read(name: String): String? {
@@ -74,15 +81,12 @@ internal class Vault(context: Context, storage: String = "private") : Session {
         }.getOrNull()
     }
 
-    private fun write(name: String, value: String?) {
-        val encrypted = value?.let {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key)
-            if (name != "session") cipher.updateAAD(name.encodeToByteArray())
-            Base64.encodeToString(
-                cipher.iv + cipher.doFinal(it.encodeToByteArray()), Base64.NO_WRAP
-            )
-        }
-        check(prefs.edit().putString(name, encrypted).commit())
+    private fun encrypt(name: String, value: String?): String? = value?.let {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        if (name != "session") cipher.updateAAD(name.encodeToByteArray())
+        Base64.encodeToString(
+            cipher.iv + cipher.doFinal(it.encodeToByteArray()), Base64.NO_WRAP
+        )
     }
 }

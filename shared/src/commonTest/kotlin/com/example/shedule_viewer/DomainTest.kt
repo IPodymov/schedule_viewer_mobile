@@ -15,8 +15,8 @@ class DomainTest {
     }
 
     @Test fun currentLessonIsHalfOpen() {
-        assertTrue(lesson.current(LocalDateTime(date, lesson.start)))
-        assertFalse(lesson.current(LocalDateTime(date, lesson.end)))
+        assertTrue(lesson.current(LocalDateTime(date, lesson.start!!)))
+        assertFalse(lesson.current(LocalDateTime(date, lesson.end!!)))
         assertFalse(lesson.current(LocalDateTime(date.shift(1), lesson.start)))
     }
 
