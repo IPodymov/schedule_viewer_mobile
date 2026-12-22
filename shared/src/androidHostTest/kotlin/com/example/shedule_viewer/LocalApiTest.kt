@@ -6,20 +6,33 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.Assume.assumeTrue
 import java.util.UUID
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // Opt in only with the backend's disposable SQLite database and bundled PDF fixtures.
 class LocalApiTest {
-    @Test fun studentLifecycle() {
+    @Test
+    fun studentLifecycle() {
         assumeTrue(System.getenv("MPU_LOCAL_TEST") == "1")
-        val engine = OkHttp.create {
-            addInterceptor { chain ->
-                val request = chain.request()
-                val local = request.url.newBuilder()
-                    .scheme("http").host("127.0.0.1").port(18374).build()
-                chain.proceed(request.newBuilder().url(local).build())
+        val engine =
+            OkHttp.create {
+                addInterceptor { chain ->
+                    val request = chain.request()
+                    val local =
+                        request.url
+                            .newBuilder()
+                            .scheme("http")
+                            .host("127.0.0.1")
+                            .port(18374)
+                            .build()
+                    chain.proceed(request.newBuilder().url(local).build())
+                }
             }
-        }
         try {
             runBlocking {
                 val store = Memory()
