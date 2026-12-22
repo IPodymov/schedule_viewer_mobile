@@ -245,12 +245,11 @@ private fun Groups(state: UiState, model: PlannerModel, showSchedule: () -> Unit
             state.groups?.let { list ->
                 val filtered = list.filter { it.group.contains(query.trim(), ignoreCase = true) }
                 if (filtered.isEmpty()) item { Caption(stringResource(R.string.no_groups)) }
-                val options = if (query.isBlank()) listOf<com.example.shedule_viewer.GroupOption?>(null) + filtered else filtered
-                items(options) { group ->
-                    MenuRow(Icons.Outlined.Person, group?.group ?: stringResource(R.string.all),
-                        group?.suggestedDate?.format("d MMM yyyy")) {
+                items(filtered) { group ->
+                    MenuRow(Icons.Outlined.Person, group.group,
+                        group.suggestedDate.format("d MMM yyyy")) {
                         showSchedule()
-                        model.date(group?.suggestedDate ?: state.day, group?.group)
+                        model.date(group.suggestedDate, group.group)
                     }
                 }
             }

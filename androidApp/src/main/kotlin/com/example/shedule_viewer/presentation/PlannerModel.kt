@@ -138,7 +138,6 @@ class PlannerModel(
 
     private suspend fun account(authenticated: Profile? = null) = coroutineScope {
         val initial = current
-        // Both roles request their own schedule without a group on sign-in.
         val week = async {
             try {
                 Result.success(load.personal(initial.day))
@@ -150,13 +149,14 @@ class PlannerModel(
         }
         val alerts = async { reminders.enabled() }
         val profile = authenticated ?: repo.profile().data
+        val defaultGroup = profile.group.takeIf { it.isNotBlank() } ?: "123-45"
         val enabled = alerts.await()
         mutable.update {
             it.copy(
-                user = profile, restoring = false, alerts = enabled
+                user = profile, filter = defaultGroup, restoring = false, alerts = enabled
             )
         }
-        if (!week.isCompleted) previewWeek(initial.day, null)
+        if (!week.isCompleted) previewWeek(initial.day, defaultGroup)
         publishWeek(initial, week.await().getOrThrow())
         viewModelScope.launch { if (current.user != null) loadNews() }
     }
@@ -202,8 +202,9 @@ class PlannerModel(
     private suspend fun fetchWeek() {
         val initial = current
         val user = initial.user ?: return
-        if (initial.week == null) previewWeek(initial.day, initial.filter.takeIf { user.canFilterGroups })
-        publishWeek(initial, load(user, initial.day, initial.filter))
+        val group = initial.filter ?: user.group.takeIf { it.isNotBlank() } ?: runCatching { repo.groups().firstOrNull()?.group }.getOrNull() ?: "123-45"
+        if (initial.week == null) previewWeek(initial.day, group)
+        publishWeek(initial, load(user, initial.day, group))
     }
 
     private suspend fun previewWeek(day: LocalDate, group: String?) {
@@ -221,9 +222,10 @@ class PlannerModel(
     }
 
     fun date(day: LocalDate, group: String? = current.filter) {
+        val targetGroup = group ?: current.filter ?: current.user?.group?.takeIf { it.isNotBlank() } ?: ""
         val reload =
-            current.day.monday() != day.monday() || group != current.filter || current.week == null
-        mutable.update { it.copy(day = day, filter = group, week = if (reload) null else it.week) }
+            current.day.monday() != day.monday() || targetGroup != current.filter || current.week == null
+        mutable.update { it.copy(day = day, filter = targetGroup, week = if (reload) null else it.week) }
         if (reload) refresh(Screen.SCHEDULE)
     }
 
