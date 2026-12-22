@@ -299,7 +299,6 @@ private fun Root(
                                 go(LESSON)
                             },
                             scheduleScroll,
-                            bells = { go(BELLS) },
                             profile = { go(PROFILE) }
                         )
 

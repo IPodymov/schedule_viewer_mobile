@@ -332,7 +332,6 @@ fun Secondary(
                 Text("Преподаватель", style = MaterialTheme.typography.titleLarge)
                 Text(lesson.teachers.joinToString(", ").ifBlank { "—" }, color = Muted)
                 Spacer(Modifier.height(48.dp))
-                MenuRow(Icons.Outlined.Schedule, stringResource(R.string.bells)) { go(BELLS) }
                 if (lesson.source.isNotBlank()) LinkButton(lesson.source, R.string.source)
             }
 

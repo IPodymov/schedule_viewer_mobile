@@ -217,7 +217,6 @@ fun Schedule(
     groups: () -> Unit,
     open: (Lesson) -> Unit,
     scroll: LazyListState = rememberLazyListState(),
-    bells: () -> Unit = {},
     profile: () -> Unit = {}
 ) {
     val week = state.week
@@ -397,9 +396,6 @@ fun Schedule(
                 ) {
                     Text(if (week.freshness == "stale") "Обновить" else "Повторить загрузку")
                 }
-            }
-            if (classes.isNotEmpty()) item {
-                MenuRow(Icons.Outlined.AccessTime, stringResource(R.string.bells), click = bells)
             }
             item { Spacer(Modifier.height(gap)) }
         }
